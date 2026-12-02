@@ -8,6 +8,20 @@ Because consumer projects load this framework into every Claude Code session, a 
 about *their* sessions: **major** means they must change something in their own project,
 **minor** adds criteria or commands, **patch** corrects and clarifies.
 
+## [1.39.1] — 2026-12-02
+
+### Fixed
+
+- **`check-install.sh` called an unfilled project file conformant.** `init-project.sh` scaffolds
+  `.claude/PROJECT_AUDIT_FRAMEWORK.md` and `.claude/CODING_STANDARDS.md`, so checking that they
+  exist proved nothing. The check now compares each file against its template and names every
+  section that still holds the template's `[bracketed]` placeholder, plus a `[Project Name]` title.
+- **`check-install.sh` reported "no checks enabled" for a working hook.** It looked for lines
+  *starting* with a known tool prefix, so the template's own `if ! OUT=$(vendor/bin/...)` form never
+  matched. Any live line in the hook's checks section now counts, whatever the tool; a hook without
+  that section is the project's own and is not inspected.
+- **Cases in `test-install-cycle.sh`** for both, each failing before the fix.
+
 ## [1.39.0] — 2026-10-21
 
 1.36.0 authorized commit and a non-force push by default, but only in the instructions. Claude

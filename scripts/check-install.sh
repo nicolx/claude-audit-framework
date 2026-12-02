@@ -208,24 +208,70 @@ fi
 
 # ── Project specialization files ─────────────────────────────────────────────
 
+# init-project.sh scaffolds both files, so presence alone proves nothing. An unfilled
+# section still carries the template's [bracketed] instruction paragraph verbatim.
+
+# unfilled_sections <template> <project file> — headings whose placeholder remains
+unfilled_sections() {
+    awk 'FNR == NR {
+             if (/^## /) heading = substr($0, 4)
+             else if (/^\[/) placeholder[$0] = heading
+             next
+         }
+         ($0 in placeholder) && !(placeholder[$0] in seen) {
+             seen[placeholder[$0]] = 1
+             out = out (out == "" ? "" : ", ") placeholder[$0]
+         }
+         END { print out }' "$1" "$2"
+}
+
 for spec in PROJECT_AUDIT_FRAMEWORK.md CODING_STANDARDS.md; do
-    if [ -f "$PROJECT_ROOT/.claude/$spec" ]; then
-        ok ".claude/$spec present"
-    else
+    if [ ! -f "$PROJECT_ROOT/.claude/$spec" ]; then
         warn ".claude/$spec missing" \
              "→ cp .claude/framework/templates/$spec .claude/$spec, then fill it in"
+        continue
+    fi
+    UNFILLED=""
+    if [ -f "$FRAMEWORK_DIR/templates/$spec" ]; then
+        UNFILLED=$(unfilled_sections "$FRAMEWORK_DIR/templates/$spec" "$PROJECT_ROOT/.claude/$spec")
+    fi
+    if grep -qF '[Project Name]' "$PROJECT_ROOT/.claude/$spec"; then
+        UNFILLED="title${UNFILLED:+, $UNFILLED}"
+    fi
+    if [ -n "$UNFILLED" ]; then
+        warn ".claude/$spec present but not filled in — template placeholders remain in:" \
+             "$(sanitize_display "$UNFILLED")" \
+             "→ replace each [bracketed] paragraph with this project's answer, or delete the" \
+             "  section when the global standard applies unchanged"
+    else
+        ok ".claude/$spec present and filled in"
     fi
 done
 
 # ── Hook coherence ───────────────────────────────────────────────────────────
 # A wired hook whose script is gone fails silently: its command ends in `|| true`.
 
+# hook_has_checks <script> — true when the checks section holds a live line. Any
+# command counts, whatever its form or tool: case scaffolding and comments do not.
+hook_has_checks() {
+    awk 'index($0, "# ── Checks by file type") == 1 { on = 1; next }
+         !on { next }
+         { sub(/^[[:space:]]+/, ""); sub(/[[:space:]]+$/, "") }
+         $0 == "" || /^#/ { next }
+         $0 == "case \"$FILE\" in" || $0 == "esac" || $0 == ";;" || $0 == "exit 0" { next }
+         /^\*[^()]*\)$/ { next }
+         { found = 1; exit }
+         END { exit !found }' "$1"
+}
+
 if grep -qF "on-file-edit.sh" "$SETTINGS_FILE" 2>/dev/null; then
     if [ ! -f "$HOOK_SCRIPT" ]; then
         err "settings.json wires the per-file hook, but .claude/hooks/on-file-edit.sh is missing" \
             "The hook runs and does nothing on every edit." \
             "→ bash .claude/framework/scripts/init-project.sh --with-hooks"
-    elif grep -qE '^[[:space:]]*(vendor/bin|node_modules/\.bin|ruff|npx|php|python)' "$HOOK_SCRIPT"; then
+    elif ! grep -qF "# ── Checks by file type" "$HOOK_SCRIPT"; then
+        ok "Per-file check hook wired — the script is the project's own, checks not inspected"
+    elif hook_has_checks "$HOOK_SCRIPT"; then
         ok "Per-file check hook wired and configured"
     else
         warn "Per-file check hook wired but no checks enabled" \

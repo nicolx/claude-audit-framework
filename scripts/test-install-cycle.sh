@@ -475,6 +475,49 @@ else
 fi
 rm -rf "$PROJ"
 
+new_case "check-install.sh: a scaffolded spec left unfilled is reported, a filled one is not"
+PROJ=$(new_project)
+(cd "$PROJ" && bash .claude/framework/scripts/init-project.sh >/dev/null 2>&1)
+run_check "$PROJ"
+case "$check_out" in
+    *"CODING_STANDARDS.md present but not filled in"*"title"*) pass "an untouched copy is not called conformant" ;;
+    *) fail "expected the unfilled warning:"; indent "$check_out" ;;
+esac
+case "$check_out" in
+    *"PROJECT_AUDIT_FRAMEWORK.md present but not filled in"*"Delivery convention"*)
+        pass "names the sections still holding a placeholder" ;;
+    *) fail "expected the unfilled sections named:"; indent "$check_out" ;;
+esac
+printf '# Coding Standards — Acme\n\n## Typing\n\n- No mixed in src/\n' > "$PROJ/.claude/CODING_STANDARDS.md"
+run_check "$PROJ"
+case "$check_out" in
+    *"CODING_STANDARDS.md present and filled in"*) pass "a filled file passes" ;;
+    *) fail "expected the filled line:"; indent "$check_out" ;;
+esac
+rm -rf "$PROJ"
+
+new_case "check-install.sh: a check in the template's own if ! OUT=\$(...) form counts as enabled"
+PROJ=$(new_project)
+(cd "$PROJ" && bash .claude/framework/scripts/init-project.sh --with-hooks >/dev/null 2>&1)
+run_check "$PROJ"
+case "$check_out" in
+    *"no checks enabled"*) pass "the untouched stub is reported" ;;
+    *) fail "expected the no-checks warning:"; indent "$check_out" ;;
+esac
+HOOK="$PROJ/.claude/hooks/on-file-edit.sh"
+awk 'index($0, "# if ! OUT=$(vendor/bin/phpstan") { on = 1 }
+     on { sub(/# /, "") }
+     on && /fi$/ { on = 0 }
+     { print }' "$HOOK" > "$HOOK.tmp"
+mv "$HOOK.tmp" "$HOOK"
+if bash -n "$HOOK"; then pass "the uncommented hook still parses"; else fail "hook no longer parses"; fi
+run_check "$PROJ"
+case "$check_out" in
+    *"Per-file check hook wired and configured"*) pass "the PHPStan block alone counts as configured" ;;
+    *) fail "expected the configured line:"; indent "$check_out" ;;
+esac
+rm -rf "$PROJ"
+
 # ── data-loss and load-nothing defects ───────────────────────────────────────
 
 new_case "Prepend branch: an existing CLAUDE.md keeps its content and gains the include"
