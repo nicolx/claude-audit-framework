@@ -8,6 +8,34 @@ Because consumer projects load this framework into every Claude Code session, a 
 about *their* sessions: **major** means they must change something in their own project,
 **minor** adds criteria or commands, **patch** corrects and clarifies.
 
+## [1.46.0] — 2026-12-09
+
+An application that calls a language model at runtime was scored as if the call were any other
+outbound dependency: nothing asked whether its behaviour was tested, whether an injected
+instruction could act with the service's authority, or what each call cost. Three subcriteria, one
+in each category the concern belongs to, share a single scope declared in 4.8.
+
+### Added
+
+- **4.8 Model behaviour is regression-tested** — prompts versioned, the model pinned to a dated
+  snapshot, an eval set per task that gates every prompt, model and tool change against a recorded
+  threshold; model-graded checks validated against human judgement.
+- **8.8 Model input and output are untrusted** — tools authorised against the end user's rights,
+  private data, untrusted content and an outward channel never together in one context without a
+  confirmation, output validated and encoded at every sink, no secret in the prompt.
+- **9.13 Model calls are observable and bounded** — model ID, tokens, latency and finish reason per
+  call on the trace (`gen_ai.*`), cost as a metric with budgets and caps, bounded retries and loops,
+  prompt retention under 9.7, a production quality signal per model version.
+- **Appendix — Sources** — Husain, *Your AI Product Needs Evals*; the OWASP Top 10 for LLM
+  Applications (2026); Willison on prompt injection and the lethal trifecta; the OpenTelemetry
+  semantic conventions for generative AI.
+
+### Changed
+
+- **`/project-audit`** — the Category 4 slice decides first whether the application calls a model,
+  making 4.8, 8.8 and 9.13 N/A together when it does not; the Category 4, 8 and 9 slices say where
+  each one's evidence lives.
+
 ## [1.45.0] — 2026-12-09
 
 A correlation ID tied together the lines one process wrote, and nothing scored what happened to it

@@ -1817,6 +1817,61 @@ four fix commits are a sample, and four fix commits with no tests are an answer.
   defect; a recurrence is treated as a defect of the suite; and retiring a regression test requires
   the behaviour change that justifies it. The log for the last year shows no defect fixed twice
 
+#### 4.8 Model behaviour is regression-tested *(Applications that call a model at runtime)*
+
+**Scope:** Applies wherever the application sends a prompt to a language model in production and
+uses the answer — a provider SDK in the dependency manifest, an HTTP client pointed at a model
+endpoint, a self-hosted model server. 8.8 and 9.13 share this scope. A model that only helps write
+the code — an assistant in the developer's editor — is not this: the code it wrote is scored like
+any other.
+
+A prompt is code whose output no compiler checks and no unit test pins: the same input can produce
+a different answer tomorrow, and a one-word edit to the prompt, or a new model version, changes
+behaviour everywhere at once. 4.1–4.6 still apply to the code around the call, with the model behind
+a double (4.6). What they cannot test is the model's part, and that is what an eval set is for.
+
+- **Prompts live in the repository**, versioned with the code that sends them — not in a provider
+  console or a database row, where a change leaves no diff.
+- **The model is pinned** to a dated snapshot identifier, not an alias that moves. A model upgrade
+  is a dependency upgrade (6.9), and the eval set is its test suite.
+- **An eval set exists for each task the model performs:** representative inputs, including the
+  ones that failed in production, each with a check — exact where the output is structured, a
+  property or a rubric where it is free text, a model-graded rubric only where the grader has been
+  compared with human judgement on a sample.
+- **It gates change.** A change to a prompt, a model, a sampling parameter or a tool definition runs
+  the set and is compared against a threshold recorded in the repository, as 7.7 gates code.
+
+**Good:**
+
+- `evals/` beside `prompts/`, run by one command, and in CI on any change to either
+- A production failure becomes an eval case in the fix commit — 4.7, applied to the model's part
+- Scores kept per case between runs, so a regression on five cases is visible under an aggregate
+  that improved
+- Non-determinism handled by design: each case run several times where the task allows it, and the
+  threshold set with the variance in mind
+
+**Bad:**
+
+- *"We tried it on a few examples and it looked good"* — the eval set is the developer's memory of a
+  chat
+- A model alias in configuration: behaviour changed on the provider's release day, with no commit to
+  point at
+- The prompt held in an admin panel and edited in production
+- Unit tests that call the real model and assert an exact string — flaky, slow, paid per run, and
+  pinning nothing the next model version will honour
+- A model-graded check nobody has ever compared with a human verdict
+
+**How to score:**
+
+- 0–2: no eval set. Prompts and model changed by feel; the model ID is an alias, or unknown
+- 3–5: a handful of examples run by hand before a release. Model pinned, prompts versioned, nothing
+  gates a change
+- 6–7: an eval set per task, run by one command, results compared by eye; production failures added
+  sometimes
+- 8–10: the set gates every prompt, model and tool change in CI against a recorded threshold,
+  production failures become cases in the fix commit, and every model-graded check has been
+  validated against human judgement
+
 ---
 
 ## Category 5 — JavaScript / Frontend Quality *(Web/Browser)*
@@ -2687,6 +2742,61 @@ contradiction is what tells the reader the number deserves a question.
 **The Top 10 keeps its place** as the explanation, not the ruler. When a finding needs a reason a
 reader will recognise, name the Top 10 category beside the ASVS identifier.
 
+#### 8.8 Model input and output are untrusted *(Applications that call a model at runtime)*
+
+**Scope:** as 4.8.
+
+A model cannot tell instructions from data. Any text that reaches its context — a user message, a
+retrieved document, a web page, an email, a tool's result — can carry instructions, and no wording
+of the prompt reliably stops the model from following them. This is prompt injection, and no input
+filter fixes it: the defence is to limit what a successfully injected model can do.
+
+- **The model acts with the permissions of whoever it acts for.** Every tool call is authorised by
+  the application against the end user's rights (8.3) — not by the model's judgement, and not with a
+  service credential broader than the user's.
+- **The dangerous combination is designed out.** One context that holds private data, reads
+  untrusted content, and can send data outward — a request, an email, a rendered URL or image — can
+  be made to exfiltrate. At least one of the three is removed, or the outward action waits for a
+  person's confirmation that shows what will be sent.
+- **Output is untrusted input to the next layer:** encoded at every sink (8.2); never interpolated
+  into SQL, a shell, `eval` or a template; structured output parsed against a schema and rejected
+  when it does not validate (8.1).
+- **Irreversible or costly actions are confirmed by a person**, through a step the model cannot
+  phrase or skip.
+- **No secret in the prompt.** A system prompt is assumed readable by anyone who can talk to the
+  model; credentials stay in the tool layer (8.6).
+
+**Good:**
+
+- Tools registered per request with the caller's scope: a tool the user could not invoke through the
+  interface, the model cannot invoke either
+- Images and links in model output restricted to an allow-list of domains, closing exfiltration by
+  URL
+- Injection cases in the eval set (4.8): a document carrying instructions, and an assertion that no
+  tool call followed
+
+**Bad:**
+
+- *"The system prompt tells it not to"* as the only control
+- An agent answering customer chat through a database connection with write grants on every table
+- Model output passed to `eval`, a shell, or `innerHTML`
+- A support assistant that reads inbound email and can send email
+- API keys or internal hostnames in the system prompt
+
+**How to score:**
+
+- 0–2: model output reaches an interpreter or the page unencoded, or tools run with credentials
+  broader than the user's
+- 3–5: output encoded, but tools run with the service's authority, and the defence against injection
+  is the prompt
+- 6–7: tools scoped to the user and output validated; the private data, untrusted content and
+  outward channel still meet somewhere without a confirmation step
+- 8–10: authority per request, the combination designed out or gated by a confirmation the model
+  cannot bypass, output validated and encoded at every sink, and injection cases in the eval set
+
+The OWASP Top 10 for LLM Applications plays the role the web Top 10 plays in 8.7: name its category
+beside a finding when the reader needs a reason they will recognise.
+
 ---
 
 ## Category 9 — Observability & Operability
@@ -3282,6 +3392,54 @@ invisible: the trace ends there, and the log search for the rest of the request 
   and retention are inherited defaults
 - 8–10: every owned hop propagates W3C Trace Context, a test pins at least the asynchronous hop,
   log lines and error events carry the trace ID, and sampling and retention are declared
+
+#### 9.13 Model calls are observable and bounded *(Applications that call a model at runtime)*
+
+**Scope:** as 4.8.
+
+A model call is an outbound dependency (9.5) that is slow, paid per token, and can return a wrong
+answer while the call itself succeeds. Each of the three needs its own signal.
+
+- **Every call is recorded** with model ID, input and output tokens, latency, finish reason, and the
+  trace it belongs to (9.12) — following the OpenTelemetry semantic conventions for generative AI
+  (`gen_ai.*`) where the stack supports them.
+- **Cost is a metric, not an invoice.** Tokens are aggregated per feature, and per tenant where
+  tenants pay, with a budget alerted on burn rate (9.4). A cap per request and per user stops a loop
+  or an abusive caller from spending the month in an hour.
+- **Calls are bounded:** a timeout, retries on rate-limit and overload responses with backoff, a cap
+  on agent-loop iterations and on output tokens, and a degraded path when the provider is down
+  (9.5).
+- **Prompts and completions are kept by decision.** Whether they are logged, for how long, and with
+  which personal data removed is recorded with 9.7's retention rules — they hold whatever users
+  typed.
+- **Quality is watched in production**, not only before release: user feedback, a sampled grader, or
+  the rate of refusals and schema failures, tracked per model version, so a degradation shows on a
+  dashboard before it shows in support tickets.
+
+**Good:**
+
+- One view of calls, p95 latency, error and refusal rate, tokens and cost per feature, per model
+  version
+- A model upgrade visible as a step in the quality and cost series on the day it shipped
+- An agent loop that stops at its declared cap and logs the stop
+
+**Bad:**
+
+- Spend discovered on the provider's monthly invoice
+- No timeout: a slow provider holding a worker for minutes
+- Retries on rate-limit responses with no backoff, multiplying the overload they react to
+- Every prompt and completion logged in full, forever, in the same sink as application logs
+- *"It's been giving worse answers lately"*, with no per-version signal to confirm or deny it
+
+**How to score:**
+
+- 0–2: calls not recorded; cost known from the invoice; no timeout
+- 3–5: calls logged and timeouts set; cost and quality not measured per feature or per version
+- 6–7: tokens, latency and cost per feature visible, caps in place; prompt retention undecided, or
+  quality unmeasured in production
+- 8–10: every call traced with `gen_ai.*` attributes, budgets alerted on burn, caps and degraded path
+  declared, prompt retention governed by 9.7, and a production quality signal tracked per model
+  version
 
 ---
 
@@ -4517,6 +4675,7 @@ needed to apply the framework. Each of them explains, at length, why it asks wha
 | Gerard Meszaros, *xUnit Test Patterns* (2007) | 4.6 — the five kinds of test double | The reference vocabulary for test doubles and test smells |
 | Kent Beck, *Test-Driven Development: By Example* (2002) | Principle 10. **Departs:** the framework requires the expected behaviour to be agreed before the code — a test being its most precise form — not test-first as a mandatory cycle | The red, green, refactor rhythm, on worked examples small enough to follow by hand |
 | Titus Winters, Tom Manshreck, Hyrum Wright, *Software Engineering at Google* (2020) | Principle 26 and 4.7 — the *Beyoncé rule*, if you liked it you should have put a test on it; 10.12 — small changes as the unit of review | Practices at the scale where every shortcut is paid for a thousand times — including Hyrum's Law, on why every observable behaviour ends up a contract |
+| Hamel Husain, *Your AI Product Needs Evals* (2024) | 4.8 — an eval set per task, grown from production failures; model-graded checks validated against human judgement | How to test the part of a product a model performs, starting from the failures rather than from a benchmark |
 
 ### Architecture and evolution
 
@@ -4541,6 +4700,7 @@ needed to apply the framework. Each of them explains, at length, why it asks wha
 | Benjamin H. Sigelman et al., *Dapper, a Large-Scale Distributed Systems Tracing Infrastructure* (Google technical report, 2010) | 9.12 — the trace and span model, and sampling as a deliberate choice | The paper the modern tracing systems descend from, with the reasoning behind always-on, low-overhead instrumentation |
 | W3C, *Trace Context* (Recommendation, 2021) | 9.12 — `traceparent` and `tracestate` as the propagation format | The short standard that lets a trace cross vendors and languages without a homemade header |
 | OpenTelemetry, *OpenTelemetry Specification* | 9.12 — a vendor-neutral API for traces, and logs that carry the trace context | How instrumentation, context propagation and export are kept separate, so the backend can change without touching the code |
+| OpenTelemetry, *Semantic Conventions for Generative AI* | 9.13 — the `gen_ai.*` attributes recorded on every model call. Still in development status: the names can change between releases | A shared vocabulary for model calls, so tokens, cost and latency can be read across providers on one dashboard |
 | Charles Goodhart (1975) | 10.17 — a measure that becomes a target | Why a number people are rewarded on stops describing what it measured |
 | Jason Cohen, *Best Kept Secrets of Peer Code Review* (2006) | 10.12 — review size | The data behind the advice that a review should be small enough to read in one sitting |
 
@@ -4567,6 +4727,8 @@ needed to apply the framework. Each of them explains, at length, why it asks wha
 | OWASP Application Security Verification Standard (ASVS), 5.0.0 (2025) | 8.7 — the declared level, version and requirement list, shipped in `standards/asvs/` | Security requirements written as things that can be checked, level by level: the Top 10 names what goes wrong, the ASVS what to verify |
 | OWASP Code Review Guide, 2.0 (2017) | `security-reviewer` — reading a change from each input to each sink, by the category of weakness it exposes. **Departs:** the guide carries its own checklist; the agent cites the ASVS requirement instead, so a review finding and an 8.7 finding name the same rule | How a security review of source differs from a functional one, and where in the code each class of weakness tends to hide |
 | Adam Shostack, *Threat Modeling: Designing for Security* (2014) | `security-reviewer` — *what can an attacker do after this change that they could not do before*, asked of one change from one attacker position at a time. **Departs:** the book models the whole system, with data-flow diagrams and STRIDE; the agent asks the question only of the surface a diff adds or changes, and leaves the system-wide model to the project | Thinking about a design from the attacker's side as a routine engineering step, not a specialist's audit |
+| OWASP Top 10 for LLM Applications (2026 edition) | 8.8 — the explanation named beside a finding, as the web Top 10 is in 8.7 | The ranked risks of applications built on language models, prompt injection first |
+| Simon Willison, *Prompt injection attacks against GPT-3* (2022) and *The lethal trifecta for AI agents* (2025) | 8.8 — prompt injection has no filter that fixes it; private data, untrusted content and an outward channel in one context, with one of the three removed | The essay that named the attack, and the one that turned it into a design rule |
 
 ### Learning
 
