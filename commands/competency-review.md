@@ -19,6 +19,13 @@ Read `~/.claude/context/user_profile.md` in full. Note:
 - The **User-facing language** block — not a competency, so it is not promoted or demoted; it is
   confirmed or corrected
 
+Then check for **restated level rules**: any section of the profile that defines the levels or says
+how they apply — *Competency levels*, *The standard sets the target*, *On Base competencies marked
+with \**, *On tasks that combine multiple levels*, or one of the developer's own wording. Those rules
+live in `INSTRUCTIONS.md` § *Developer profile*, and a copy in the profile drifts from them. Note each
+one for Step 3, and note any sentence in it that the framework does not say — that is a candidate
+change to the framework, not something to lose quietly.
+
 Then read `~/.claude/context/learning_backlog.md`, if it exists (format in `/study`). Group its rows
 by competency: `mastered` rows are evidence already examined on the developer's own code, `open` and
 `studied` rows are stretches not yet understood. Both feed Section A and Section B.
@@ -27,65 +34,61 @@ by competency: `mastered` rows are evidence already examined on the developer's 
 
 Ask the following questions **one section at a time**, waiting for the user's answer before moving to the next.
 
+### How Sections A and B test
+
+A level measures control — reading code in the area, judging it, rejecting what is wrong
+(`INSTRUCTIONS.md` § *Developer profile*). So Sections A and B do not ask what the developer can
+write from memory, and never ask them to rate themselves. They hand over **code** and ask for a
+judgement:
+
+- **Explain** — an excerpt: what does it do, and why this way rather than the obvious alternative?
+- **Find the defect** — the same excerpt with one real defect introduced: a missing quote in a
+  Bash expansion, an off-by-one frame in a window function, a cache key that ignores the locale.
+  Where is it, and what does it break?
+- **Predict** — given this input or this concurrent call, what happens?
+- **Reject** — a plausible change to the code: would you merge it, and if not, what would you ask for?
+
+Take the code from the developer's own projects: the current one first, then the projects named in
+the backlog for the competency. Quote it with its path. Only when no project of theirs carries the
+competency, write a short excerpt in the same style. Ask, wait, then score — never show the defect or
+the answer before the developer has given theirs. An answer looked up or given after a hint scores
+as wrong.
+
 ### Section A — Base * competencies (priority)
 
-For each `Base *` entry, ask two concrete questions that test actual knowledge — not self-perception. Examples:
-
-**Docker:**
-
-- Can you write a Dockerfile for a PHP application from memory?
-- Can you use Docker Compose to wire a PHP app with a database service?
-
-**TypeScript:**
-
-- Can you type a function with generics and union types without looking them up?
-- Have you written TypeScript in a real project, even small?
-
-**Functional programming:**
-
-- Can you use map, filter, and reduce without looking them up in PHP or JS?
-- Have you applied immutability or pure function principles in a recent project?
-
-**Redis:**
-
-- Can you configure Redis as a Symfony cache backend independently?
-- Do you understand TTL and cache invalidation strategies?
-
-**OpenAPI / Swagger:**
-
-- Can you write a basic OpenAPI YAML spec for a REST endpoint from scratch?
-- Have you used Swagger UI or a similar tool to document an API?
+For each `Base *` entry, give **two** tasks of different kinds — one of them always *find the defect*.
 
 A competency with a `mastered` backlog row since the last review has already passed an exam on real
-code: ask only the second question, and treat the exam as the first answer. One with `open` or
+code: give only the *find the defect* task, and treat the exam as the other. One with `open` or
 `studied` rows is not promoted while they remain — say which items, and suggest `/study`.
 
-For each: if both answers are confidently yes → propose promotion to `Operativo`.
-If one yes, one no → keep `Base *` but note progress.
-If both no → keep `Base *`, note no change.
+For each: both judged correctly → propose promotion to `Operativo`.
+One correct → keep `Base *` but note progress.
+Neither → keep `Base *`, note no change.
+
+Plain `Base` rows with `Not a target` in their **Notes** are asked about here too, in one question:
+is the project still depending on it? If it is, propose `*` again — the dependency has outlasted the
+decision.
 
 ### Section B — Operativo competencies (verify level + promotion candidates)
 
-For each `Operativo` entry, ask one or two concrete questions that test actual knowledge — not self-perception. The goal is twofold: confirm the skill is still at Operativo level (no regression to Base), and assess whether it has matured to Fluente.
-
-Examples by area:
-
-- **DDD**: Can you design a bounded context and identify its aggregate roots for a domain you haven't seen before, without guidance?
-- **Behat**: Can you write a full feature file with background, scenario outline, and custom step definitions independently?
-- **Cloud**: Can you provision, configure, and connect cloud services (compute, storage, networking) for a new project without following a tutorial?
-- **jQuery**: Can you handle DOM manipulation, AJAX, and event delegation without looking things up?
+For each `Operativo` entry, give **two** tasks — *find the defect* and *reject*. The goal is twofold:
+confirm the developer still judges the area without help (no regression to Base), and assess whether
+the judgement has become automatic enough for Fluente. To judge that, add one *explain* task on the
+area's hardest construct the projects use: a DDD aggregate boundary, a Behat scenario outline, a
+Symfony compiler pass.
 
 Mastered backlog rows count here as evidence, never as the verdict: promotion to `Fluente` needs the
-answers above as well, and a competency with several mastered items in the quarter is the strongest
+tasks above as well, and a competency with several mastered items in the quarter is the strongest
 candidate to ask about.
 
-If answers show deep, automatic command → propose promotion to `Fluente`.
-If answers show competence with occasional hesitation → keep `Operativo`.
-If answers reveal significant gaps → propose demotion to `Base`.
+Both judged quickly and with the reasons → propose promotion to `Fluente`.
+Both judged correctly with hesitation → keep `Operativo`.
+A defect missed or a bad change accepted → propose demotion to `Base`.
 
 ### Section C — Currency check for Fluente and Operativo
 
-Skills can become outdated even when actively used. For each `Fluente` and `Operativo` entry, ask one question that probes current best practices — not just whether the skill exists, but whether the knowledge is up to date.
+Skills can become outdated even when actively used. This is the one section that asks what the developer knows rather than what they can judge: a practice they have never heard of is one they cannot ask for. For each `Fluente` and `Operativo` entry, ask one question that probes current best practices — not just whether the skill exists, but whether the knowledge is up to date.
 
 Examples:
 
@@ -140,7 +143,9 @@ set a project is expected to serve. When writing the block, use the disclaimer e
 Present a summary of proposed changes:
 
 - Promotions: Base * → Operativo, Operativo → Fluente
-- Regressions: Fluente → Operativo (if any)
+- Regressions: Fluente → Operativo, Operativo → Base — each with the study items it opens (below)
+- Restated level rules found in Step 1, as a diff removing them, with any sentence the framework
+  does not carry listed apart
 - New entries
 - User-facing language, if it changed — listed separately, because it has no level and is not a
   promotion
@@ -150,6 +155,17 @@ Ask the user to confirm before writing.
 ## Step 4 — Update the profile
 
 Apply confirmed changes to `~/.claude/context/user_profile.md`.
+
+**A regression opens study, never a smaller toolbox.** The level goes down so the explanation goes up;
+the code stays what the task calls for (`INSTRUCTIONS.md` § *Developer profile*). For each confirmed
+regression, append one `open` row to `~/.claude/context/learning_backlog.md` per project that carries
+code in the competency — the current project, and those named in the backlog for it — in the format
+`/study` defines. **Work** starts with `regression:` and names the project's `HEAD` commit and the
+paths the defects or misjudgements above came from.
+
+When the regression reaches `Base` and the current project carries code in the competency, say so in
+one line in the summary: *control at risk — [competency] in [paths]*. The remedy offered is the
+study item. Never propose removing that code or rewriting it in another technology.
 Update `next_review_date` to today + 3 months.
 
 If the row is still named `Next review` — a profile written before the field was renamed — rename it

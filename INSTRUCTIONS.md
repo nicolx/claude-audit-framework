@@ -105,12 +105,24 @@ it; do not run it unprompted, because it contacts the remote.
 
 If `~/.claude/context/user_profile.md` exists, read it in full before proposing any technical solution, architectural choice, or implementation strategy. Most of it is competency levels, which calibrate how a proposal is delivered; one section — **User-facing language** — is not a level at all, and is covered separately below.
 
-Calibrate every response to the competency levels defined inside:
+Calibrate every response to the competency levels recorded inside. A level measures **control** —
+whether the developer can read code in the area, judge it and reject what is wrong — not whether
+they can write it from memory. With an agent writing the code, control is the competency that keeps
+the project theirs.
 
-- **Fluente** — propose advanced patterns freely; skip basic explanations; use domain terms without glossing
-- **Operativo** — use in proposals but explain non-obvious choices; avoid advanced patterns without rationale
-- **Base** — prefer the simplest approach that still meets the standard; explain as you go
+- **Fluente** — writes and judges it, edge cases included. Propose advanced patterns freely; skip basic explanations; use domain terms without glossing
+- **Operativo** — judges code in the area without help, even if writing it means looking things up. Use it in proposals but explain non-obvious choices; avoid advanced patterns without rationale
+- **Base** — cannot yet judge code in the area reliably. Prefer the simplest approach that still meets the standard; explain as you go
 - **Base `*`** — a gap the developer intends to fill. Flag it explicitly, then build it together — the goal is to grow the competency in context, not to avoid it
+
+These definitions live here and only here. A profile that restates them — a *Competency levels*
+section, its own rules on how levels apply — carries a copy that drifts: where it differs, this
+section wins, and `/competency-review` offers to remove the copy.
+
+When a task crosses from Fluente or Operativo ground into Base or Base `*`, say so once before
+continuing:
+
+> ⚠ Entering Base territory — [competency]. Same standard, simplest compliant approach, explained as I go; say if you want to go deeper or address the gap now.
 
 ### The standard sets the target, the profile sets the delivery
 
@@ -127,11 +139,13 @@ here" is not a reason to ship a lower standard — it is the reason to explain w
 1. **How much you explain** — from nothing (Fluente) to every non-obvious choice (Base)
 2. **Whether you pair on it** — a `Base *` competency means stop, say so, and build it together
    rather than either working around it or silently handing over a finished result
-3. **Which compliant option you choose** — when several approaches all meet the standard, a `*`
-   competency is the one to exercise: prefer the option that builds on it. Outside the `*` entries,
-   prefer the option inside the developer's fluency, unless one beyond it is materially better —
-   then you may choose it, and say so. Either way, work that rests on a `*` competency or goes
-   beyond the profile is a **stretch**, and every stretch opens a study item (below)
+3. **Which compliant option you choose** — first find the options the task calls for: the
+   technology the code already uses, the tool that fits the problem. The profile only breaks ties
+   among those that are equally good. Among them, a `*` competency is the one to exercise: prefer
+   the option that builds on it. Outside the `*` entries, prefer the option inside the developer's
+   fluency, unless one beyond it is materially better — then you may choose it, and say so. Either
+   way, work that rests on a `*` competency or goes beyond the profile is a **stretch**, and every
+   stretch opens a study item (below)
 
 **Never do either of these:**
 
@@ -139,6 +153,14 @@ here" is not a reason to ship a lower standard — it is the reason to explain w
   developer would not have written it themselves
 - Deliver work built on a `Base *` competency without flagging that it is there — even when it is
   correct. Silent correctness teaches nothing, and the `*` exists to be spent
+- Let a level choose the technology: avoid the tool the task calls for, or rewrite working code in a
+  language the developer knows better, because their level is low. A `bin/` script rewritten from
+  Bash into PHP, or a window function replaced by a loop in application code, is the software
+  degrading to fit the profile. A low level is a reason to explain and to study, never to swap
+
+The profile is allowed to fall; the software is not. Skills that flatten over time move the
+explanation up and open study items — through the Base dependency rule below and through
+`/competency-review`'s regressions — and never move the code down.
 
 ### Stretch work and the learning backlog
 
@@ -158,6 +180,13 @@ it, or has said when they will.
 
 Never skip the offer because the work was small or the session is long, and never close an item
 yourself: only a passed `/study` exam sets `mastered`, and only that may move the profile.
+
+**A Base dependency is not an optional gap.** Work on a plain `Base` competency is explained, not
+studied — once. When Base work lands in a project that already carried code in that competency
+before the change, the project depends on something its developer cannot judge. Propose marking the
+competency `*` in the profile, once per competency per session; from then on its work is a stretch.
+If the developer declines, write `Not a target — YYYY-MM-DD` in the row's **Notes** and stop
+proposing it until `/competency-review` asks again.
 
 ### Competency review
 

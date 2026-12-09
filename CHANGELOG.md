@@ -8,6 +8,32 @@ Because consumer projects load this framework into every Claude Code session, a 
 about *their* sessions: **major** means they must change something in their own project,
 **minor** adds criteria or commands, **patch** corrects and clarifies.
 
+## [1.47.0] — 2026-12-09
+
+The developer profile could carry skills that flatten over time straight into the code: a lower level
+narrowed the options a session would choose from, a regression only moved the level, plain `Base`
+work never opened a study item however often a project relied on it, and the review asked what the
+developer could write from memory rather than what they could judge. The profile may now fall; the
+software may not — a falling level opens study.
+
+### Changed
+
+- **`INSTRUCTIONS.md` § Developer profile** — a level measures control (read, judge, reject), not
+  recall. The definitions live there only, with the *Entering Base territory* notice moved in from
+  the profile template. The profile breaks ties among the options the task calls for and never
+  chooses the technology: avoiding the right tool or rewriting working code in a better-known
+  language because of a level is now on the *never* list.
+- **A Base dependency** — Base work landing in a project that already carried code in that
+  competency proposes marking it `*`; a decline is recorded in the row's Notes.
+- **`/competency-review`** — Sections A and B test judgement on the developer's own code (explain,
+  find the defect, predict, reject) instead of recall; Section C keeps the currency questions. A
+  confirmed regression opens a `regression:` study item per project carrying the competency, and one
+  reaching `Base` is reported as *control at risk*. Restated level rules in a profile are offered
+  for removal as a diff.
+- **`/init-profile`** — the levels are described as control in the questionnaire; the profile
+  template no longer copies the level definitions and gains a Notes column.
+- **`/study`** — reads `regression:` rows from the code at the recorded commit.
+
 ## [1.46.0] — 2026-12-09
 
 An application that calls a language model at runtime was scored as if the call were any other

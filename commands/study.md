@@ -17,7 +17,8 @@ allowed-tools: [Read, Write, Edit, Bash]
 
 A session that delivers **stretch work** — work resting on a `*` competency of the developer
 profile, or built beyond the profile's levels — opens an item in the learning backlog
-(`INSTRUCTIONS.md` § *Stretch work and the learning backlog*). This command closes it, in three
+(`INSTRUCTIONS.md` § *Stretch work and the learning backlog*), and so does every regression
+`/competency-review` confirms. This command closes it, in three
 stages that always run in this order:
 
 1. **Guide** — a live review of the code the stretch produced, then a study guide made from it
@@ -50,7 +51,7 @@ span projects, like the competencies they grow. This section is the only definit
 | Opened | The delivery date, `YYYY-MM-DD` |
 | Competency | The row name exactly as the profile spells it, or a new name when the stretch is beyond every row |
 | Project | The project's absolute path, with `~` for the home directory |
-| Work | The commit (or commits) and the paths that carry the stretch, and one line on what was built |
+| Work | The commit (or commits) and the paths that carry the stretch, and one line on what was built. A row `/competency-review` opened starts with `regression:` and names `HEAD` at the review and the paths the misjudgements came from |
 | Status | `open` → `studied` (guide done, exam not passed) → `mastered` (exam passed) |
 | Result | `—` while open; the guide's path once studied; then each attempt as `YYYY-MM-DD n/5`, with the gaps of a failed one |
 
@@ -67,7 +68,8 @@ Pick as the usage says. With `--list`, print the `open` and `studied` rows, olde
 A `studied` item resumes at Step 3 unless the developer asks for the guide again.
 
 Find the work. If the project path exists, read the recorded commits there
-(`git -C <project> show <commit>`). If the path is gone or the commits are unreachable, say so and
+(`git -C <project> show <commit>`); for a `regression:` row, read the paths as they stood at the
+recorded commit (`git -C <project> show <commit>:<path>`) — the guide walks the code, not a diff. If the path is gone or the commits are unreachable, say so and
 ask the developer to point at the code; never build a guide from memory of a session.
 
 ---

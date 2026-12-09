@@ -49,14 +49,17 @@ Then tell the developer:
 
 > "I'm going to ask you a few questions about your technical background. Answer honestly — this isn't a test, there are no wrong answers. The goal is to ensure that when I recommend solutions, I pitch them at the right level for you.
 >
-> For each area, I'll use three levels:
+> For each area, I'll use three levels. They measure whether you can tell good code from bad in
+> the area, not whether you can write it from memory:
 >
-> - **Fluente** — you're comfortable, can reason about edge cases, rarely need to look things up
-> - **Operativo** — you work independently but look things up occasionally; you know the concepts
-> - **Base** — you understand the basics but would need guidance or examples for real tasks
+> - **Fluente** — you write it and judge it, edge cases included
+> - **Operativo** — you can review code in the area and spot what's wrong without help, even if
+>   writing it means looking things up
+> - **Base** — you can't yet tell reliably whether code in the area is right
 >
-> Your level never lowers the quality bar of the code I write — it decides how much I explain and
-> whether we build something together. Answering "Base" gets you more explanation, not weaker code.
+> Your level never lowers the quality bar of the code I write, and never decides which technology I
+> use — it decides how much I explain and whether we build something together. Answering "Base" gets
+> you more explanation, not weaker code.
 >
 > Entries you mark as priority learning targets get a `*` — when a task requires one of those, I'll flag it and we'll address it together rather than work around it."
 
@@ -155,79 +158,55 @@ Present the complete profile in this format and ask for confirmation:
 # User profile — [Name / Role]
 
 > Read this before proposing technical solutions, architectural choices, or implementation strategies.
-> Calibrate every proposal to the competency levels below.
-
-## Competency levels
-
-- **Fluente** — propose advanced patterns freely; skip basic explanations; use domain terms without glossing.
-- **Operativo** — use in proposals but explain non-obvious choices; avoid advanced patterns without rationale.
-- **Base** — prefer the simplest approach that still meets the quality standard; explain as you go. Where several technologies would satisfy the requirement equally, prefer the one closest to what the user already knows.
-
-## The standard sets the target, this profile sets the delivery
-
-These levels never lower a quality criterion. If the project's audit standard requires something,
-code written for this user still meets it, whatever the level says — the level decides how much gets
-explained, whether the work is done jointly, and which of several compliant options is chosen.
-Never omit something the standard requires because the user would not have written it unaided.
-
-## On Base competencies marked with *
-
-Entries marked with `*` are gaps the user intends to fill. When a task genuinely requires one of these competencies, do not work around it and do not silently hand over a finished result — stop, flag it explicitly, and build it together. Silent correctness teaches nothing; the `*` exists to be spent.
-
-## On tasks that combine multiple levels
-
-Proceed freely through the Fluente and Operativo parts of a task without interruption. When the task crosses into **Base** or **Base `*`** territory, signal it explicitly before continuing:
-
-> ⚠ Entering Base territory — [competency]. Proceeding with a simple approach; flag if you want to go deeper or address the gap now.
-
----
+> It records where the developer is. What each level changes in a session is defined in
+> claude-audit-framework's `INSTRUCTIONS.md` § *Developer profile* — not here, so it cannot drift.
 
 ## Languages
 
-| Language | Level |
-|---|---|
+| Language | Level | Notes |
+|---|---|---|
 [table rows from assessment]
 
 ## Paradigms
 
-| Paradigm | Level |
-|---|---|
+| Paradigm | Level | Notes |
+|---|---|---|
 [table rows]
 
 ## Techniques & principles
 
-| Technique | Level |
-|---|---|
+| Technique | Level | Notes |
+|---|---|---|
 [table rows]
 
 ## Frameworks & libraries
 
-| Framework | Level |
-|---|---|
+| Framework | Level | Notes |
+|---|---|---|
 [table rows]
 
 ## Data
 
-| Area | Level |
-|---|---|
+| Area | Level | Notes |
+|---|---|---|
 [table rows]
 
 ## Architecture & design
 
-| Area | Level |
-|---|---|
+| Area | Level | Notes |
+|---|---|---|
 [table rows]
 
 ## Testing
 
-| Tool / approach | Level |
-|---|---|
+| Tool / approach | Level | Notes |
+|---|---|---|
 [table rows]
 
 ## Infrastructure & DevOps
 
-| Area | Level |
-|---|---|
+| Area | Level | Notes |
+|---|---|---|
 [table rows]
 
 ---
@@ -255,6 +234,9 @@ Proceed freely through the Fluente and Operativo parts of a task without interru
 | next_review_date | [today + 3 months] |
 | Command | `/competency-review` |
 ```
+
+**Notes** is empty unless an answer qualifies the level — what has moved in the area since the
+developer last caught up, or a dependency they chose not to study (`Not a target — YYYY-MM-DD`).
 
 Ask: "Does this look right? Any corrections before I save it?"
 
