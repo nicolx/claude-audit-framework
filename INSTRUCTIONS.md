@@ -9,8 +9,8 @@ This file is included via `@.claude/framework/INSTRUCTIONS.md` in the project's 
 
 Several sections below describe a condition worth raising when a session opens: a stale command
 copy, an upstream release, a missing developer profile, a competency review due, absent
-specialization files, no `.claudeignore`, production not mapped, an audit older than three months.
-Each is individually reasonable. Together they would greet a freshly installed project with five
+specialization files, no `.claudeignore`, production not mapped, an audit older than three months,
+a team census review due. Each is individually reasonable. Together they would greet a freshly installed project with five
 warning blocks before answering its first question.
 
 So treat them as inputs, not as outputs. Collect whatever applies, then:
@@ -23,6 +23,13 @@ So treat them as inputs, not as outputs. Collect whatever applies, then:
 - **Nothing applies → say nothing.** No "everything looks fine" line.
 - **The developer's question comes first.** If they opened with a task, do the task and put the
   notice after it. A setup notice is never worth delaying an answer.
+
+**When `.claude/settings.json` wires `reminders.sh` as a `Stop` hook**, the dated and versioned
+conditions — stale command copies, a newer framework tag, the profile and its competency review,
+audit freshness, the census review — are already shown to the developer after every reply, by
+`.claude/framework/scripts/reminders.sh`. Do not raise those yourself; the notice above carries only
+what the script does not check. Without the hook, run that script once at session start and fold
+its lines into the notice: it is the single implementation of those checks.
 
 ## Framework version check
 
@@ -524,6 +531,10 @@ person's competencies on one machine and says nothing about who else commits her
 **If the block is absent**, read the shape from the git history when a question needs it, and say
 that is where it came from. Do not raise it at session start — `check-install.sh` already lists the
 declarations a project is missing, and a census is not needed until something is being scored.
+
+**If its `next_review_date` is today or past**, flag it once:
+
+> 📋 Team census review due since <date> — run `/team-census`.
 
 **If the history contradicts it** — a contributor the census does not name, or a named contributor
 whose last commit is a year old — say so once, as a finding. Do not update the block in passing: it

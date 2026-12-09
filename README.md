@@ -46,11 +46,12 @@ identifier and never running an attack. None of the four edits anything, and non
 ```bash
 # Add the submodule — pin a released version rather than tracking main
 git submodule add git@github.com:nicolx/claude-audit-framework.git .claude/framework
-git -C .claude/framework checkout v1.41.0
+git -C .claude/framework checkout v1.42.0
 
 # Bootstrap: installs the commands, scaffolds the project files, records the version,
-# and grants git add, git commit and a bare git push in .claude/settings.json
-# (--no-git-permissions to skip; an existing settings.json is never rewritten)
+# grants git add, git commit and a bare git push in .claude/settings.json, and wires
+# the reminders hook (see "Reminders" below). --no-git-permissions and --no-reminders
+# skip either; a settings.json the project edited is never rewritten
 bash .claude/framework/scripts/init-project.sh
 
 # Optional: also install the per-file check hook (see "Enforcement" below)
@@ -106,7 +107,7 @@ a framework that is present and doing nothing.
 bash .claude/framework/scripts/check-updates.sh
 
 # 2. Move to it
-cd .claude/framework && git fetch --tags && git checkout v1.41.0 && cd ../..
+cd .claude/framework && git fetch --tags && git checkout v1.42.0 && cd ../..
 
 # 3. Make the install conformant with the new version — migrations included
 bash .claude/framework/scripts/init-project.sh
@@ -114,7 +115,7 @@ bash .claude/framework/scripts/init-project.sh
 # 4. Verify, and read what it says
 bash .claude/framework/scripts/check-install.sh
 
-git add .claude/ CLAUDE.md && git commit -m "chore: update claude-audit-framework to v1.41.0"
+git add .claude/ CLAUDE.md && git commit -m "chore: update claude-audit-framework to v1.42.0"
 ```
 
 Three scripts, three questions, no overlap:
@@ -137,7 +138,7 @@ entries you need are named rather than hunted for. `init-project.sh` migrates ev
 automatically and is idempotent, so there is no version-by-version upgrade path to follow: you can
 go from any older version straight to the newest one.
 
-The conformance rules ship *inside* each version, so checking out `v1.41.0` gets you `v1.41.0`'s
+The conformance rules ship *inside* each version, so checking out `v1.42.0` gets you `v1.42.0`'s
 checks with no lookup table to keep in sync.
 
 **One thing is never automatic: a declaration block added by a later version.** `init-project.sh`
@@ -189,6 +190,19 @@ commands for your stack, after confirming the plumbing with
 `bash .claude/hooks/on-file-edit.sh --selftest`. It is opt-in because it changes how the harness
 behaves, and `init-project.sh` never modifies an existing `.claude/settings.json` — it prints the
 snippet to merge instead.
+
+### Reminders
+
+The framework's dated obligations — a competency review, an audit older than three months, a team
+census past its review date, command copies older than the submodule, a newer release among the tags
+already fetched — are easy to forget between sessions. `init-project.sh` wires a `Stop` hook that
+runs `.claude/framework/scripts/reminders.sh` after every reply and shows one line per item due, so
+they stay visible until done. It runs in place from the submodule, so new reminders arrive with an
+upgrade; it is read-only, local, and silent when nothing is due. Run it by hand any time; pass
+`--no-reminders` to `init-project.sh` to leave it out.
+
+It never contacts the remote: a release nobody has fetched stays invisible to it, and
+`check-updates.sh` is the deliberate check.
 
 ## Versioning
 

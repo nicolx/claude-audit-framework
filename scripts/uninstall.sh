@@ -27,6 +27,8 @@ if [ ! -f "$SCRIPT_BOOTSTRAP_DIR/lib/framework-paths.sh" ]; then
 fi
 # shellcheck source=scripts/lib/framework-paths.sh
 . "$SCRIPT_BOOTSTRAP_DIR/lib/framework-paths.sh"
+# shellcheck source=scripts/lib/settings.sh
+. "$SCRIPT_BOOTSTRAP_DIR/lib/settings.sh"
 
 framework_paths_init "$0"
 require_git_repo
@@ -162,18 +164,24 @@ if [ -f "$PROJECT_ROOT/.claude/hooks/on-file-edit.sh" ]; then
     fi
 fi
 
-# ── Git permissions ───────────────────────────────────────────────────────────
-# A settings.json byte-identical to the one init-project.sh writes holds nothing
-# the project added, so it goes. Any other is the project's: the grant is named,
-# never edited out.
+# ── Settings: git permissions and hooks ───────────────────────────────────────
+# A settings.json byte-identical to one init-project.sh can write holds nothing
+# the project added, so it goes. Any other is the project's: what the framework
+# put there is named, never edited out.
 
 if [ -f "$PROJECT_ROOT/.claude/settings.json" ]; then
-    if cmp -s "$PROJECT_ROOT/.claude/settings.json" "$FRAMEWORK_DIR/templates/settings.permissions.json"; then
+    if framework_settings_parts "$FRAMEWORK_DIR" "$PROJECT_ROOT/.claude/settings.json" >/dev/null; then
         rm "$PROJECT_ROOT/.claude/settings.json"
-        echo "  ✓  Removed .claude/settings.json (it held only the framework's git permissions)"
-    elif grep -qF '"Bash(git push)"' "$PROJECT_ROOT/.claude/settings.json"; then
-        echo "  ℹ  .claude/settings.json still grants git add, git commit and a bare git push —"
-        echo "     remove those allow rules if the project should no longer have them"
+        echo "  ✓  Removed .claude/settings.json (it held only what the framework wrote)"
+    else
+        if grep -qF '"Bash(git push)"' "$PROJECT_ROOT/.claude/settings.json"; then
+            echo "  ℹ  .claude/settings.json still grants git add, git commit and a bare git push —"
+            echo "     remove those allow rules if the project should no longer have them"
+        fi
+        if grep -qF 'reminders.sh' "$PROJECT_ROOT/.claude/settings.json"; then
+            echo "  ℹ  .claude/settings.json still wires the reminders Stop hook — harmless once the"
+            echo "     submodule is gone, but you can drop that Stop entry to tidy up"
+        fi
     fi
 fi
 

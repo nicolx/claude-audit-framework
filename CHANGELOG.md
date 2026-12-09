@@ -8,6 +8,35 @@ Because consumer projects load this framework into every Claude Code session, a 
 about *their* sessions: **major** means they must change something in their own project,
 **minor** adds criteria or commands, **patch** corrects and clarifies.
 
+## [1.42.0] — 2026-12-09
+
+The framework's dated obligations — a competency review, an audit gone stale, a census past its
+review date, an install older than its submodule — were raised only if a session remembered to look,
+and at most once. They now stay on screen after every reply until they are done.
+
+### Added
+
+- **`scripts/reminders.sh`** — one line per item due: stale command copies, a newer framework tag
+  among those already fetched, a missing profile, a competency review due, no audit or one older than
+  three months, a team census past its `next_review_date`. Read-only, local, silent when nothing is
+  due, and always exit 0. `--hook` prints the `systemMessage` envelope a `Stop` hook shows.
+- **The reminders `Stop` hook**, wired by `init-project.sh` by default (`--no-reminders` to skip). It
+  runs the script in place from the submodule, so later reminders arrive with an upgrade and need no
+  settings change. `check-install.sh` reports it when wired.
+- **The team census review** joins the session-start conditions in `INSTRUCTIONS.md`.
+- **Cases in `test-install-cycle.sh`** — the default wiring, the upgrade of an unedited settings
+  file, each reminder, the hook envelope, and silence when nothing is due.
+
+### Changed
+
+- **`init-project.sh` upgrades a `.claude/settings.json` it wrote and nobody edited**, recomposing it
+  with the new parts instead of asking for a hand merge. One the project edited is still never
+  rewritten. `uninstall.sh` removes any settings file byte-identical to a framework composition, not
+  only the permissions-only one. The composition lives in `scripts/lib/settings.sh`.
+- **`INSTRUCTIONS.md` § Session start** — with the hook wired, a session does not repeat what the
+  hook already shows; without it, the session runs the script once and folds its lines into the
+  notice.
+
 ## [1.41.0] — 2026-12-09
 
 Production access was framed as an exception to justify, so most projects never declared it, and

@@ -279,6 +279,12 @@ if grep -qF "on-file-edit.sh" "$SETTINGS_FILE" 2>/dev/null; then
     fi
 fi
 
+# The reminders hook runs from the submodule, so it cannot lose its script while
+# the framework is installed. Absent is a choice (--no-reminders), not a defect.
+if grep -qF "reminders.sh" "$SETTINGS_FILE" 2>/dev/null; then
+    ok "Reminders hook wired — what is due shows after every reply"
+fi
+
 # ── Project hygiene the framework depends on ─────────────────────────────────
 
 if [ -f "$PROJECT_ROOT/.claudeignore" ]; then

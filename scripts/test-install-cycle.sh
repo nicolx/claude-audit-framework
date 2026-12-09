@@ -200,9 +200,9 @@ expect_absent "$PROJ/.claude/commands"
 expect_absent "$PROJ/.claude/agents"
 rm -rf "$PROJ"
 
-# ── Case 6 — hooks are opt-in, the git permissions are not ──────────────────
+# ── Case 6 — the per-file hook is opt-in, git permissions and reminders are not
 
-new_case "Default install: no hook; settings.json grants add, commit and a bare push only"
+new_case "Default install: no per-file hook; settings.json grants add, commit and a bare push, and wires reminders"
 PROJ=$(new_project)
 (cd "$PROJ" && bash .claude/framework/scripts/init-project.sh >/dev/null 2>&1)
 expect_absent "$PROJ/.claude/hooks"
@@ -210,6 +210,7 @@ expect_grep "$PROJ/.claude/settings.json" '"Bash(git commit *)"' "commit is gran
 expect_grep "$PROJ/.claude/settings.json" '"Bash(git push)"' "bare push is granted"
 expect_missing_line "$PROJ/.claude/settings.json" "git push *"
 expect_missing_line "$PROJ/.claude/settings.json" "on-file-edit.sh"
+expect_grep "$PROJ/.claude/settings.json" "reminders.sh" "the reminders Stop hook is wired"
 cp "$PROJ/.claude/settings.json" "$PROJ/settings.before"
 (cd "$PROJ" && bash .claude/framework/scripts/init-project.sh >/dev/null 2>&1)
 if cmp -s "$PROJ/settings.before" "$PROJ/.claude/settings.json"; then
@@ -222,10 +223,60 @@ rm -f "$PROJ/settings.before"
 expect_absent "$PROJ/.claude/settings.json"
 rm -rf "$PROJ"
 
-new_case "--no-git-permissions: no settings.json"
+new_case "--no-git-permissions --no-reminders: no settings.json"
 PROJ=$(new_project)
-(cd "$PROJ" && bash .claude/framework/scripts/init-project.sh --no-git-permissions >/dev/null 2>&1)
+(cd "$PROJ" && bash .claude/framework/scripts/init-project.sh --no-git-permissions --no-reminders >/dev/null 2>&1)
 expect_absent "$PROJ/.claude/settings.json"
+rm -rf "$PROJ"
+
+new_case "Upgrade: a settings.json the framework wrote and nobody edited gains the reminders hook"
+PROJ=$(new_project)
+cp "$PROJ/.claude/framework/templates/settings.permissions.json" "$PROJ/.claude/settings.json"
+(cd "$PROJ" && bash .claude/framework/scripts/init-project.sh >/dev/null 2>&1)
+expect_grep "$PROJ/.claude/settings.json" "reminders.sh" "reminders added on upgrade"
+expect_grep "$PROJ/.claude/settings.json" '"Bash(git push)"' "permissions kept on upgrade"
+if command -v python3 >/dev/null 2>&1; then
+    if python3 -m json.tool "$PROJ/.claude/settings.json" >/dev/null 2>&1; then
+        pass "upgraded settings.json is valid JSON"
+    else
+        fail "upgraded settings.json is not valid JSON"
+    fi
+fi
+(cd "$PROJ" && bash .claude/framework/scripts/uninstall.sh >/dev/null 2>&1)
+expect_absent "$PROJ/.claude/settings.json"
+rm -rf "$PROJ"
+
+new_case "reminders.sh: one line per due item, a valid Stop-hook envelope, always exit 0"
+PROJ=$(new_project)
+(cd "$PROJ" && bash .claude/framework/scripts/init-project.sh >/dev/null 2>&1)
+mkdir -p "$PROJ/docs/audits"
+printf '| 2020-01-05 | full |\n' > "$PROJ/docs/audits/history.md"
+OUT=$(cd "$PROJ" && HOME="$PROJ" bash .claude/framework/scripts/reminders.sh)
+case "$OUT" in *"Team census"*) fail "the unfilled census template was read as due" ;; *) pass "unfilled census template: no census line" ;; esac
+printf '## Team census\n\n| next_review_date | 2020-01-01 |\n\n## Next\n' > "$PROJ/.claude/PROJECT_AUDIT_FRAMEWORK.md"
+OUT=$(cd "$PROJ" && HOME="$PROJ" bash .claude/framework/scripts/reminders.sh)
+CODE=$?
+if [ "$CODE" -eq 0 ]; then pass "exits 0"; else fail "exited $CODE"; fi
+for want in "/init-profile" "Last quality audit was 2020-01-05" "Team census review due since 2020-01-01"; do
+    case "$OUT" in *"$want"*) pass "reports: $want" ;; *) fail "missing '$want' in:"; indent "$OUT" ;; esac
+done
+case "$OUT" in *"init-project.sh"*) fail "a fresh install reported stale copies" ;; *) pass "fresh install: no stale-copy line" ;; esac
+mkdir -p "$PROJ/.claude/context"
+printf '| next_review_date | 2020-02-02 |\n' > "$PROJ/.claude/context/user_profile.md"
+OUT=$(cd "$PROJ" && HOME="$PROJ" bash .claude/framework/scripts/reminders.sh --hook)
+if command -v python3 >/dev/null 2>&1; then
+    if printf '%s' "$OUT" | python3 -c 'import json,sys; m=json.load(sys.stdin)["systemMessage"]; sys.exit(0 if "Competency review due since 2020-02-02" in m else 1)'; then
+        pass "--hook emits a systemMessage carrying the competency review"
+    else
+        fail "--hook output is not the expected envelope:"; indent "$OUT"
+    fi
+fi
+rm -rf "$PROJ/docs/audits"
+printf '' > "$PROJ/.claude/PROJECT_AUDIT_FRAMEWORK.md"
+printf '| next_review_date | 2999-01-01 |\n' > "$PROJ/.claude/context/user_profile.md"
+mkdir -p "$PROJ/docs/audits" && touch "$PROJ/docs/audits/$(date +%Y-%m-%d)-audit.md"
+OUT=$(cd "$PROJ" && HOME="$PROJ" bash .claude/framework/scripts/reminders.sh --hook)
+if [ -z "$OUT" ]; then pass "nothing due: no output"; else fail "nothing due, yet:"; indent "$OUT"; fi
 rm -rf "$PROJ"
 
 # ── Case 7 — --with-hooks on a project with no settings.json ─────────────────

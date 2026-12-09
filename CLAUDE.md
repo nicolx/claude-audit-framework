@@ -38,6 +38,7 @@ A portable quality framework distributed to other projects as a git submodule at
 | `scripts/init-project.sh` | Operators | Installs and migrates a consumer project. The only mutating script. |
 | `scripts/check-install.sh` | Operators | Read-only conformance of an install against the version it has. Also used by `init-project.sh` for its verification step — the rules live here only. |
 | `scripts/check-updates.sh` | Operators | Whether a newer release exists, at both drift levels. |
+| `scripts/reminders.sh` | Consumer sessions | What is due, one line each. Run in place by the `Stop` hook after every reply — read-only, local, always exits 0. |
 | `scripts/check-consistency.sh`, `scripts/test-install-cycle.sh` | This repo | The framework's own quality gate. |
 
 ---

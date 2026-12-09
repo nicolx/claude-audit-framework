@@ -2,13 +2,16 @@
 # init-project.sh — Initialize claude-audit-framework in a project
 # Run from the project root after adding the submodule:
 #   git submodule add git@github.com:nicolx/claude-audit-framework.git .claude/framework
-#   bash .claude/framework/scripts/init-project.sh [--with-hooks] [--no-git-permissions] [--production-writes]
+#   bash .claude/framework/scripts/init-project.sh [--with-hooks] [--no-git-permissions] [--no-reminders] [--production-writes]
 #
 #   --with-hooks          also install the PostToolUse hook that runs fast per-file
 #                         checks after every edit. Opt-in: it changes how the harness
 #                         behaves, so it is never installed silently.
 #   --no-git-permissions  do not grant `git add`, `git commit` and a bare `git push`
 #                         in .claude/settings.json — principle 25's default.
+#   --no-reminders        do not wire the Stop hook that shows, after every reply,
+#                         what is due: a stale install, a newer release, a profile
+#                         review, an old audit, a census review.
 #   --production-writes   let sessions write to production through the paths the
 #                         Production access block declares. Recorded in that block;
 #                         a later run without the flag leaves it as it is.
@@ -19,13 +22,15 @@ set -euo pipefail
 
 WITH_HOOKS=0
 GIT_PERMISSIONS=1
+REMINDERS=1
 PRODUCTION_WRITES=0
 for arg in "$@"; do
     case "$arg" in
         --with-hooks) WITH_HOOKS=1 ;;
         --no-git-permissions) GIT_PERMISSIONS=0 ;;
+        --no-reminders) REMINDERS=0 ;;
         --production-writes) PRODUCTION_WRITES=1 ;;
-        *) echo "❌ Unknown option: $arg"; echo "   Usage: init-project.sh [--with-hooks] [--no-git-permissions] [--production-writes]"; exit 2 ;;
+        *) echo "❌ Unknown option: $arg"; echo "   Usage: init-project.sh [--with-hooks] [--no-git-permissions] [--no-reminders] [--production-writes]"; exit 2 ;;
     esac
 done
 
@@ -39,6 +44,8 @@ if [ ! -f "$SCRIPT_BOOTSTRAP_DIR/lib/framework-paths.sh" ]; then
 fi
 # shellcheck source=scripts/lib/framework-paths.sh
 . "$SCRIPT_BOOTSTRAP_DIR/lib/framework-paths.sh"
+# shellcheck source=scripts/lib/settings.sh
+. "$SCRIPT_BOOTSTRAP_DIR/lib/settings.sh"
 
 framework_paths_init "$0"
 require_git_repo
@@ -205,19 +212,23 @@ if [ "$WITH_HOOKS" -eq 1 ]; then
     echo ""
 fi
 
-# ── Step 3c — Settings: git permissions (default) and the hook (opt-in) ──────
+# ── Step 3c — Settings: git permissions and reminders (default), the hook (opt-in)
 # The permissions are principle 25's default and nothing wider: `git push` with
 # no arguments pushes the checked-out branch to its upstream, and no other push
-# form matches. A settings.json the project already has is never rewritten.
+# form matches. The reminders hook runs reminders.sh in place from the submodule,
+# so a new reminder arrives with an upgrade and needs no settings change. It only
+# prints. A settings.json the project already has is never rewritten.
 
 SETTINGS_PARTS=""
 [ "$GIT_PERMISSIONS" -eq 1 ] && SETTINGS_PARTS="permissions"
 [ "$WITH_HOOKS" -eq 1 ] && SETTINGS_PARTS="$SETTINGS_PARTS hooks"
+[ "$REMINDERS" -eq 1 ] && SETTINGS_PARTS="$SETTINGS_PARTS reminders"
 
 settings_marker() {
     case "$1" in
         permissions) echo '"Bash(git push)"' ;;
         hooks) echo 'on-file-edit.sh' ;;
+        reminders) echo 'reminders.sh' ;;
     esac
 }
 
@@ -225,21 +236,29 @@ settings_label() {
     case "$1" in
         permissions) echo 'the git permissions (add, commit, bare push)' ;;
         hooks) echo 'the PostToolUse hook' ;;
+        reminders) echo 'the Stop hook that shows reminders' ;;
     esac
 }
 
 if [ -n "$SETTINGS_PARTS" ]; then
     if [ ! -f "$SETTINGS_FILE" ]; then
-        BODY=""
-        for part in $SETTINGS_PARTS; do
-            PART_BODY=$(sed '1d;$d' "$FRAMEWORK_DIR/templates/settings.$part.json")
-            BODY="$BODY${BODY:+,
-}$PART_BODY"
-        done
-        printf '{\n%s\n}\n' "$BODY" > "$SETTINGS_FILE.tmp"
+        compose_settings "$FRAMEWORK_DIR" "$SETTINGS_PARTS" > "$SETTINGS_FILE.tmp"
         mv "$SETTINGS_FILE.tmp" "$SETTINGS_FILE"
         for part in $SETTINGS_PARTS; do
             echo "  ✓  Created .claude/settings.json with $(settings_label "$part")"
+        done
+    elif EXISTING_PARTS=$(framework_settings_parts "$FRAMEWORK_DIR" "$SETTINGS_FILE"); then
+        # Written by an earlier run and never edited: recompose it with the union,
+        # so an upgrade adds a new part without asking for a hand merge.
+        if ! compose_settings "$FRAMEWORK_DIR" "$EXISTING_PARTS $SETTINGS_PARTS" | cmp -s - "$SETTINGS_FILE"; then
+            compose_settings "$FRAMEWORK_DIR" "$EXISTING_PARTS $SETTINGS_PARTS" > "$SETTINGS_FILE.tmp"
+            mv "$SETTINGS_FILE.tmp" "$SETTINGS_FILE"
+        fi
+        for part in $SETTINGS_PARTS; do
+            case " $EXISTING_PARTS " in
+                *" $part "*) echo "  ↩  .claude/settings.json already has $(settings_label "$part") (skipped)" ;;
+                *) echo "  ✓  Added $(settings_label "$part") to .claude/settings.json" ;;
+            esac
         done
     else
         for part in $SETTINGS_PARTS; do
