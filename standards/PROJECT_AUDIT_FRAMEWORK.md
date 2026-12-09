@@ -2730,7 +2730,8 @@ Logs should be machine-parseable (NDJSON or similar) and contain consistent fiel
 
 - `echo "Error: " . $e->getMessage();` — unstructured, goes to stdout not logs
 - Logging only in catch blocks — half the picture
-- No correlation ID — cannot trace a request across multiple log lines
+- No correlation ID — cannot trace a request across multiple log lines (across processes, the
+  correlation ID is the trace ID — see 9.12)
 - Passwords or tokens in log context
 
 #### 9.2 Error tracking
@@ -3227,6 +3228,60 @@ declared half, and this subcriteria is precisely about the half nobody declared.
   they are created, unused credentials are disabled on a last-used threshold before deletion, and
   the sweep's safety rules are written where the sweep is defined — dry run first, nothing deleted
   that the declaration does not know about until its owner has been found
+
+#### 9.12 Distributed tracing *(Services whose requests cross a process boundary they own)*
+
+**Scope:** Applies wherever one unit of work runs in more than one process the team deploys — a
+request that calls an internal service, a request that enqueues a job a worker picks up, a
+scheduled job that fans out. A single process that talks only to its database and to third-party
+APIs is N/A: its logs already hold the whole story, and a tracing backend for it is the
+over-engineering 6.7 warns against. A call to a third party is a span inside the caller's trace,
+not a reason to apply this subcriteria.
+
+A correlation ID (9.1) ties together the lines one process wrote. Once work crosses a process
+boundary, the ID survives only if every hop carries it forward — and a hop that forgets is
+invisible: the trace ends there, and the log search for the rest of the request returns nothing.
+
+- **Context is propagated in a standard format** — W3C Trace Context (`traceparent`,
+  `tracestate`) — on every hop the team owns: outbound HTTP and RPC headers, and the metadata of
+  every queued message, so a consumer continues the producer's trace instead of starting its own.
+- **The trace ID is the correlation ID.** Every log line written inside a span carries `trace_id`
+  and `span_id` as structured fields, so traces and logs are joined by one value, not two that
+  someone has to map.
+- **Instrumentation goes through a vendor-neutral API** — OpenTelemetry or equivalent — so the
+  backend can change without touching call sites.
+- **Sampling is a decision written down:** the rate, whether errors and slow requests are always
+  kept, and how long kept traces live. 9.6 applies to traces as it does to logs.
+
+**Good:**
+
+- One `trace_id` taken from the edge's access log opens the whole request: the API span, the
+  enqueued job, the worker's span, the queries under it
+- The asynchronous hop is tested: an integration test asserts that a message produced inside a
+  trace is consumed with the same trace ID
+- An error event in the tracker (9.2) carries the trace ID, so the path from alert to trace is one
+  click
+
+**Bad:**
+
+- Each service generating its own request ID, matched by hand on timestamps
+- Traces that end at the queue: the HTTP side instrumented automatically, the worker opening a fresh
+  root span for every job
+- The SDK installed, exporting to a backend nobody on call can log into — 9.9's finding, with a
+  tracing badge
+- 100% sampling with no retention bound, discovered by the invoice
+- A homemade `X-Request-Id` on some hops and `traceparent` on others, so the trace breaks wherever
+  the two conventions meet
+
+**How to score:**
+
+- 0–2: nothing crosses a process boundary. Following one request means reading each service's logs
+  by timestamp
+- 3–5: a shared request ID on some hops, threaded by hand. Queues and background jobs break the chain
+- 6–7: standard propagation over HTTP and queues, but logs do not carry the trace ID, or sampling
+  and retention are inherited defaults
+- 8–10: every owned hop propagates W3C Trace Context, a test pins at least the asynchronous hop,
+  log lines and error events carry the trace ID, and sampling and retention are declared
 
 ---
 
@@ -4480,9 +4535,12 @@ needed to apply the framework. Each of them explains, at length, why it asks wha
 | Jez Humble, David Farley, *Continuous Delivery* (2010) | 10.3, 10.5, 10.6 and 10.8 — the deployment pipeline, deployment strategies, rollback, smoke tests | Why every commit should be releasable, and the pipeline that makes it so |
 | Adam Wiggins, *The Twelve-Factor App* (2011) | 10.2 | Twelve short rules for a service that behaves the same in every environment |
 | Michael Nygard, *Release It!* (2nd edition 2018) | 9.5 and principle 8 — cascading failures, graceful degradation, timeouts, circuit breakers and bulkheads; 9.6 and 9.7 — the *steady state* pattern, in which everything that accumulates needs something that removes it | What production does to software that has only ever run in tests |
-| Charity Majors, Liz Fong-Jones, George Miranda, *Observability Engineering* (2022) | 9.1 — context as structured fields; 9.9 — *what did production do in the last hour?* **Departs:** the book prefers wide, high-cardinality events to levelled logs; 9.1 keeps the levels | Debugging systems that cannot be reproduced locally, by asking new questions of the data rather than reading prepared dashboards |
+| Charity Majors, Liz Fong-Jones, George Miranda, *Observability Engineering* (2022) | 9.1 — context as structured fields; 9.9 — *what did production do in the last hour?*; 9.12 — traces and logs joined by one identifier. **Departs:** the book prefers wide, high-cardinality events to levelled logs; 9.1 keeps the levels | Debugging systems that cannot be reproduced locally, by asking new questions of the data rather than reading prepared dashboards |
 | Nicole Forsgren, Jez Humble, Gene Kim, *Accelerate* (2018) | 10.17 | The research behind the four delivery measures, and the finding that speed and stability improve together |
 | Betsy Beyer, Chris Jones, Jennifer Petoff, Niall Richard Murphy (eds.), *Site Reliability Engineering* (2016) | 9.4 — the four golden signals, service level objectives, error budgets | How to decide how reliable a service needs to be, and how to know whether it is |
+| Benjamin H. Sigelman et al., *Dapper, a Large-Scale Distributed Systems Tracing Infrastructure* (Google technical report, 2010) | 9.12 — the trace and span model, and sampling as a deliberate choice | The paper the modern tracing systems descend from, with the reasoning behind always-on, low-overhead instrumentation |
+| W3C, *Trace Context* (Recommendation, 2021) | 9.12 — `traceparent` and `tracestate` as the propagation format | The short standard that lets a trace cross vendors and languages without a homemade header |
+| OpenTelemetry, *OpenTelemetry Specification* | 9.12 — a vendor-neutral API for traces, and logs that carry the trace context | How instrumentation, context propagation and export are kept separate, so the backend can change without touching the code |
 | Charles Goodhart (1975) | 10.17 — a measure that becomes a target | Why a number people are rewarded on stops describing what it measured |
 | Jason Cohen, *Best Kept Secrets of Peer Code Review* (2006) | 10.12 — review size | The data behind the advice that a review should be small enough to read in one sitting |
 

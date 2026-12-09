@@ -8,6 +8,26 @@ Because consumer projects load this framework into every Claude Code session, a 
 about *their* sessions: **major** means they must change something in their own project,
 **minor** adds criteria or commands, **patch** corrects and clarifies.
 
+## [1.45.0] — 2026-12-09
+
+A correlation ID tied together the lines one process wrote, and nothing scored what happened to it
+when the work crossed into another process — a service call, a queued job. Category 9 now scores
+whether a request can be followed across every hop the team owns.
+
+### Added
+
+- **9.12 Distributed tracing** *(Services whose requests cross a process boundary they own)* — W3C
+  Trace Context propagated on every owned hop, queues included; the trace ID as the correlation ID
+  in every log line; instrumentation through a vendor-neutral API; sampling and retention declared.
+  A single process is N/A, keeping 6.7's over-engineering warning intact.
+- **Appendix — Sources** — Sigelman et al., *Dapper*; W3C, *Trace Context*; the OpenTelemetry
+  Specification. *Observability Engineering* now also credits 9.12.
+
+### Changed
+
+- **9.1** — the missing-correlation-ID bullet points at 9.12 for requests that cross processes.
+- **`/project-audit`** — the Category 9 slice tells the auditor how to gather evidence for 9.12.
+
 ## [1.44.0] — 2026-12-09
 
 A `*` competency was something to build *with* the developer, but nothing checked afterwards that
