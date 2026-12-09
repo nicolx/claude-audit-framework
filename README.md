@@ -39,14 +39,14 @@ identifier and never running an attack. None of the four edits anything, and non
   `INSTRUCTIONS.md` carries the routing: which agent a session reaches for, and the two rules that
   bound all of them — an agent is a lens rather than a permission upgrade, and it returns evidence
   rather than a decision
-- **Skill commands**: `/project-audit`, `/product-tour`, `/drain-backlog`, `/dr-drill`, `/team-census`, `/access-map`, `/competency-review`, `/init-profile`
+- **Skill commands**: `/project-audit`, `/product-tour`, `/drain-backlog`, `/dr-drill`, `/team-census`, `/access-map`, `/study`, `/competency-review`, `/init-profile`
 
 ## Add to a project
 
 ```bash
 # Add the submodule — pin a released version rather than tracking main
 git submodule add git@github.com:nicolx/claude-audit-framework.git .claude/framework
-git -C .claude/framework checkout v1.43.0
+git -C .claude/framework checkout v1.44.0
 
 # Bootstrap: installs the commands, scaffolds the project files, records the version,
 # grants git add, git commit and a bare git push in .claude/settings.json, and wires
@@ -81,6 +81,11 @@ The first time, from any project with the framework installed:
 
 It stays on your machine — never tracked in a project repo. Every developer on the team creates their own, once.
 
+**It grows with the work.** A session may build beyond your levels — on a `*` competency it is
+expected to — and every such stretch opens an item in `~/.claude/context/learning_backlog.md`, also
+per machine. The reminders hook shows open items after every reply until `/study` has walked you
+through the code and you have passed its short exam; a pass is what moves the profile.
+
 Most of it is competency levels. One block is not: the natural language you work in, which lets Claude tell you when a project's declared locale set leaves your language out (subcriteria 2.10). It never changes the language anything is written in — code, comments and documents stay English.
 
 ## Available commands
@@ -93,7 +98,8 @@ Most of it is competency levels. One block is not: the natural language you work
 | `/drain-backlog` | Implements the specs waiting in the repository, one at a time. Ingests PRDs and ARDs dropped in the declared inbox — status in their frontmatter, never in a folder — then for each `todo` spec checks readiness against 0.3, has `architect` plan it, `implementer` build it and `pr-critic` review it, and delivers within the Delivery convention. A spec it cannot build as written is marked `blocked` with the reason, never rewritten. Plans are approved by a person unless the **Backlog drain** block grants otherwise; `--dry-run` shows the queue and its readiness without writing |
 | `/team-census` | Records who writes, reviews, releases and consumes a version of this project, into the **Team census** block. Drafts it from the git history and asks only what the history cannot know. It is what makes Category 10 proportional — a practice that protects nobody is not scored as a gap |
 | `/access-map` | Maps every point where production can be read — monitoring, logs, errors, servers, deploys, database, analytics, reports — into the **Production access** block, with the read path a session uses for each. Reads the repository first and asks only what it cannot know, checks each path resolves with one cheap read, and proposes the allow-list entries. Reads through a mapped path need no approval, so every point granted is a question answered from production instead of from a pasted excerpt. It never turns writes on |
-| `/competency-review` | Quarterly review and update of your developer profile |
+| `/study` | Closes one item of your learning backlog: a live review of the stretch work it records, an animated offline study guide built from that code, then a five-question exam, two questions on the code itself. Only a passed exam closes the item, and only a pass proposes a profile change. `--list` shows what is open |
+| `/competency-review` | Quarterly review and update of your developer profile, with the mastered backlog items as evidence |
 | `/dr-drill` | Runs the project's committed disaster-recovery drill against the disposable target declared in `.claude/PROJECT_AUDIT_FRAMEWORK.md`, verifies the restore actually restored something, and writes a receipt for 9.10. Refuses to start without that declaration; read-only against production and the backup store; `--dry-run` checks the setup without restoring |
 
 ## Upgrading an existing install
@@ -107,7 +113,7 @@ a framework that is present and doing nothing.
 bash .claude/framework/scripts/check-updates.sh
 
 # 2. Move to it
-cd .claude/framework && git fetch --tags && git checkout v1.43.0 && cd ../..
+cd .claude/framework && git fetch --tags && git checkout v1.44.0 && cd ../..
 
 # 3. Make the install conformant with the new version — migrations included
 bash .claude/framework/scripts/init-project.sh
@@ -115,7 +121,7 @@ bash .claude/framework/scripts/init-project.sh
 # 4. Verify, and read what it says
 bash .claude/framework/scripts/check-install.sh
 
-git add .claude/ CLAUDE.md && git commit -m "chore: update claude-audit-framework to v1.43.0"
+git add .claude/ CLAUDE.md && git commit -m "chore: update claude-audit-framework to v1.44.0"
 ```
 
 Three scripts, three questions, no overlap:
@@ -138,7 +144,7 @@ entries you need are named rather than hunted for. `init-project.sh` migrates ev
 automatically and is idempotent, so there is no version-by-version upgrade path to follow: you can
 go from any older version straight to the newest one.
 
-The conformance rules ship *inside* each version, so checking out `v1.43.0` gets you `v1.43.0`'s
+The conformance rules ship *inside* each version, so checking out `v1.44.0` gets you `v1.44.0`'s
 checks with no lookup table to keep in sync.
 
 **One thing is never automatic: a declaration block added by a later version.** `init-project.sh`

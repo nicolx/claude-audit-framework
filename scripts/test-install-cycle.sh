@@ -144,6 +144,7 @@ expect_file "$PROJ/.claude/agents/hotfix.md"
 expect_file "$PROJ/.claude/agents/implementer.md"
 expect_file "$PROJ/.claude/agents/security-reviewer.md"
 expect_file "$PROJ/.claude/commands/drain-backlog.md"
+expect_file "$PROJ/.claude/commands/study.md"
 # The gate hotfix reads. Scaffolded, never written by the installer: the thresholds are
 # the team's to set, and an absent block is what makes the agent refuse to start.
 expect_grep "$PROJ/.claude/PROJECT_AUDIT_FRAMEWORK.md" "## Fast-lane gate" "scaffolded spec carries the Fast-lane gate block"
@@ -178,6 +179,7 @@ echo "project's own agent" > "$PROJ/.claude/agents/house-style.md"
 (cd "$PROJ" && bash .claude/framework/scripts/uninstall.sh >/dev/null 2>&1)
 expect_absent "$PROJ/.claude/commands/project-audit.md"
 expect_absent "$PROJ/.claude/commands/competency-review.md"
+expect_absent "$PROJ/.claude/commands/study.md"
 expect_absent "$PROJ/.claude/PROJECT_AUDIT_FRAMEWORK.md"
 expect_absent "$PROJ/.claude/.framework-version"
 expect_file "$PROJ/.claude/commands/deploy.md"
@@ -277,6 +279,19 @@ printf '| next_review_date | 2999-01-01 |\n' > "$PROJ/.claude/context/user_profi
 mkdir -p "$PROJ/docs/audits" && touch "$PROJ/docs/audits/$(date +%Y-%m-%d)-audit.md"
 OUT=$(cd "$PROJ" && HOME="$PROJ" bash .claude/framework/scripts/reminders.sh --hook)
 if [ -z "$OUT" ]; then pass "nothing due: no output"; else fail "nothing due, yet:"; indent "$OUT"; fi
+TODAY=$(date +%Y-%m-%d)
+BACKLOG="$PROJ/.claude/context/learning_backlog.md"
+printf '| Opened | Competency | Project | Work | Status | Result |\n|---|---|---|---|---|---|\n' > "$BACKLOG"
+printf '| 2020-01-01 | Docker | ~/p | abc Dockerfile | mastered | 2020-01-02 5/5 |\n' >> "$BACKLOG"
+printf '| %s | Redis | ~/p | def src/Cache.php | open | — |\n' "$TODAY" >> "$BACKLOG"
+OUT=$(cd "$PROJ" && HOME="$PROJ" bash .claude/framework/scripts/reminders.sh)
+case "$OUT" in "🎓 1 study item open, the oldest since $TODAY"*) pass "learning backlog: one open item, mastered rows ignored" ;; *) fail "unexpected backlog line:"; indent "$OUT" ;; esac
+printf '| 2020-03-03 | SQL | ~/p | fed q.sql | studied | 2020-03-04 2/5 — window frames |\n' >> "$BACKLOG"
+OUT=$(cd "$PROJ" && HOME="$PROJ" bash .claude/framework/scripts/reminders.sh)
+case "$OUT" in "⚠ 2 study items open, the oldest since 2020-03-03"*) pass "learning backlog: studied counts, an old item warns" ;; *) fail "unexpected backlog line:"; indent "$OUT" ;; esac
+printf '| 2020-01-01 | Docker | ~/p | abc Dockerfile | mastered | 2020-01-02 5/5 |\n' > "$BACKLOG"
+OUT=$(cd "$PROJ" && HOME="$PROJ" bash .claude/framework/scripts/reminders.sh)
+if [ -z "$OUT" ]; then pass "learning backlog all mastered: no output"; else fail "all mastered, yet:"; indent "$OUT"; fi
 rm -rf "$PROJ"
 
 new_case "reminders.sh --hook: fetches tags at most once a day, in the background"

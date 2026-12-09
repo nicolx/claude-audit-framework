@@ -77,7 +77,7 @@ if [ -d "$COMMANDS_DIR" ]; then
         done
     else
         # Submodule already gone — fall back to the known command names
-        for name in project-audit competency-review init-profile dr-drill team-census product-tour drain-backlog access-map; do
+        for name in project-audit competency-review init-profile dr-drill team-census product-tour drain-backlog access-map study; do
             if [ -f "$COMMANDS_DIR/$name.md" ]; then
                 rm "$COMMANDS_DIR/$name.md"
                 echo "  ✓  Removed command: /$name"
@@ -233,8 +233,9 @@ echo "────────────────────────�
 echo ""
 echo "✅ Framework files removed. Run the three commands above to finish."
 echo ""
-echo "Two things were deliberately kept:"
+echo "Three things were deliberately kept:"
 echo "  • ~/.claude/context/user_profile.md — personal, shared across projects"
+echo "  • ~/.claude/context/learning_backlog.md and study/ — personal learning record, shared across projects"
 echo "  • docs/audits/ — the project's own quality history, valuable without the framework"
 echo ""
 echo "To reinstall:"

@@ -8,6 +8,37 @@ Because consumer projects load this framework into every Claude Code session, a 
 about *their* sessions: **major** means they must change something in their own project,
 **minor** adds criteria or commands, **patch** corrects and clarifies.
 
+## [1.44.0] — 2026-12-09
+
+A `*` competency was something to build *with* the developer, but nothing checked afterwards that
+they had learned it, and the profile moved only when they said so at a quarterly review. Stretch
+work now leaves a study item behind, and only a passed exam on the developer's own code closes it.
+
+### Added
+
+- **`/study`** — closes one item of the learning backlog in three stages: a live review of the
+  stretch's diff, hunk by hunk; an animated, offline HTML study guide built from that code and kept
+  in `~/.claude/context/study/`; a five-question exam, two of them on the code itself, passed at 4/5
+  with both applied questions right. A pass marks the item `mastered` and proposes `Base`/`Base *` →
+  `Operativo`, written only on confirmation; a fail records the gaps, and a retake is never in the
+  same session. It defines the backlog's format.
+- **`~/.claude/context/learning_backlog.md`** — per machine, beside the profile. A session that
+  delivers stretch work appends a row and offers to study it now or later
+  (`INSTRUCTIONS.md` § *Stretch work and the learning backlog*).
+- **A learning-backlog line in `reminders.sh`** — open and studied items after every reply, raised to
+  a warning once the oldest is two weeks old. Cases in `test-install-cycle.sh`.
+- **Appendix — Sources: Learning** — Ericsson and Pool, *Peak*; Roediger and Karpicke, *Test-Enhanced
+  Learning*; Brown, Roediger and McDaniel, *Make It Stick*.
+
+### Changed
+
+- **`INSTRUCTIONS.md` § Developer profile, point 3** — a `*` competency is the one to exercise when
+  several options meet the standard, and outside the `*` entries a session may choose an option
+  beyond the developer's fluency when it is materially better, saying so. Either is a stretch.
+- **`/competency-review`** reads the backlog: mastered items stand in for a first answer in
+  Section A, open items hold a promotion back, and in Section B they are evidence, never the verdict.
+- **`uninstall.sh`** knows `/study` and names the backlog among the personal files it keeps.
+
 ## [1.43.0] — 2026-12-09
 
 A reminder that a new release exists could only fire on tags somebody had already fetched, which in

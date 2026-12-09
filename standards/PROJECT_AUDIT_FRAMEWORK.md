@@ -4510,6 +4510,14 @@ needed to apply the framework. Each of them explains, at length, why it asks wha
 | OWASP Code Review Guide, 2.0 (2017) | `security-reviewer` — reading a change from each input to each sink, by the category of weakness it exposes. **Departs:** the guide carries its own checklist; the agent cites the ASVS requirement instead, so a review finding and an 8.7 finding name the same rule | How a security review of source differs from a functional one, and where in the code each class of weakness tends to hide |
 | Adam Shostack, *Threat Modeling: Designing for Security* (2014) | `security-reviewer` — *what can an attacker do after this change that they could not do before*, asked of one change from one attacker position at a time. **Departs:** the book models the whole system, with data-flow diagrams and STRIDE; the agent asks the question only of the surface a diff adds or changes, and leaves the system-wide model to the project | Thinking about a design from the attacker's side as a routine engineering step, not a specialist's audit |
 
+### Learning
+
+| Source | Where the framework uses it | Why read it |
+|---|---|---|
+| K. Anders Ericsson, Robert Pool, *Peak* (2016) | Stretch work in `INSTRUCTIONS.md` — a `*` competency is exercised rather than avoided, just beyond what the developer already does fluently, with feedback straight after. **Departs:** deliberate practice is drills designed by a teacher; here the practice is the project's real work, and the feedback is the review `/study` runs on it | Why expertise comes from practice at the edge of one's ability with immediate feedback, not from repetition of what is already comfortable |
+| Henry L. Roediger III, Jeffrey D. Karpicke, "Test-Enhanced Learning", *Psychological Science* (2006) | `/study` — the exam is part of the learning, not only its measurement | The experiment showing that being tested on material is retained better than studying it again |
+| Peter C. Brown, Henry L. Roediger III, Mark A. McDaniel, *Make It Stick* (2014) | `/study` — retrieval in the developer's own words rather than recognition among choices, and a retake never in the same session; the reminders hook keeps an item returning until it is mastered. **Departs:** the book spaces reviews on a schedule; the framework brings an item back after every reply until the developer chooses the moment | Retrieval practice, spacing and interleaving, and why the study methods that feel productive often are not |
+
 ---
 
 *This document is a living standard. Update it when you discover recurring patterns, anti-patterns, or new tooling that changes the cost/benefit of a quality practice.*

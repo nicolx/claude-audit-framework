@@ -2,8 +2,8 @@
 # reminders.sh — what is due in this project's framework install, in one line each.
 #
 # Implements the session-start conditions of INSTRUCTIONS.md — stale command copies,
-# a newer framework tag, the developer profile and its competency review, audit
-# freshness, the team census review — as a mechanical check, so they are visible
+# a newer framework tag, the developer profile and its competency review, open
+# items in the learning backlog, audit freshness, the team census review — as a mechanical check, so they are visible
 # without relying on a session to remember them.
 #
 #   bash .claude/framework/scripts/reminders.sh           one line per reminder
@@ -36,6 +36,7 @@ PROJECT_ROOT=$(cd "$FRAMEWORK_DIR/../.." 2>/dev/null && pwd) || exit 0
 . "$SCRIPT_DIR/lib/framework-paths.sh"
 
 PROFILE="$HOME/.claude/context/user_profile.md"
+BACKLOG="$HOME/.claude/context/learning_backlog.md"
 SPEC="$PROJECT_ROOT/.claude/PROJECT_AUDIT_FRAMEWORK.md"
 AUDITS="$PROJECT_ROOT/docs/audits"
 TODAY=$(date +%Y-%m-%d)
@@ -114,6 +115,26 @@ else
         add "📋 Competency review due — the profile has no next_review_date. Run \`/competency-review\`."
     elif [ ! "$TODAY" \< "$REVIEW" ]; then
         add "📋 Competency review due since $REVIEW — run \`/competency-review\`."
+    fi
+fi
+
+# ── Learning backlog ─────────────────────────────────────────────────────────
+# Rows whose Status column (the fifth) is open or studied, in the format
+# commands/study.md defines. Past two weeks the oldest raises the line to a warning.
+
+if [ -f "$BACKLOG" ]; then
+    PENDING=$(awk -F'|' '$2 ~ /^[[:space:]]*[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9][[:space:]]*$/ {
+                  st=$6; gsub(/[[:space:]]/, "", st); d=$2; gsub(/[[:space:]]/, "", d)
+                  if (st == "open" || st == "studied") print d
+              }' "$BACKLOG" 2>/dev/null | sort)
+    if [ -n "$PENDING" ]; then
+        COUNT=$(printf '%s\n' "$PENDING" | wc -l | tr -d ' ')
+        OLDEST=$(printf '%s\n' "$PENDING" | head -1)
+        ITEMS="items"; [ "$COUNT" -eq 1 ] && ITEMS="item"
+        MARK="🎓"
+        STALE=$(date -v-14d +%Y-%m-%d 2>/dev/null || date -d "14 days ago" +%Y-%m-%d 2>/dev/null)
+        [ -n "$STALE" ] && [ "$OLDEST" \< "$STALE" ] && MARK="⚠"
+        add "$MARK $COUNT study $ITEMS open, the oldest since $OLDEST — run \`/study\`."
     fi
 fi
 

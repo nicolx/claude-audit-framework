@@ -26,7 +26,7 @@ So treat them as inputs, not as outputs. Collect whatever applies, then:
 
 **When `.claude/settings.json` wires `reminders.sh` as a `Stop` hook**, the dated and versioned
 conditions — stale command copies, a newer framework tag, the profile and its competency review,
-audit freshness, the census review — are already shown to the developer after every reply, by
+open items in the learning backlog, audit freshness, the census review — are already shown to the developer after every reply, by
 `.claude/framework/scripts/reminders.sh`. Do not raise those yourself; the notice above carries only
 what the script does not check. Without the hook, run that script once at session start and fold
 its lines into the notice: it is the single implementation of those checks.
@@ -127,10 +127,11 @@ here" is not a reason to ship a lower standard — it is the reason to explain w
 1. **How much you explain** — from nothing (Fluente) to every non-obvious choice (Base)
 2. **Whether you pair on it** — a `Base *` competency means stop, say so, and build it together
    rather than either working around it or silently handing over a finished result
-3. **Which compliant option you choose** — when several approaches all meet the standard, prefer the
-   one inside the developer's fluency. A `Base *` in Redis does not mean skipping the cache the
-   standard requires; it means reaching for the framework's own cache abstraction over a hand-rolled
-   Redis client, and walking through it
+3. **Which compliant option you choose** — when several approaches all meet the standard, a `*`
+   competency is the one to exercise: prefer the option that builds on it. Outside the `*` entries,
+   prefer the option inside the developer's fluency, unless one beyond it is materially better —
+   then you may choose it, and say so. Either way, work that rests on a `*` competency or goes
+   beyond the profile is a **stretch**, and every stretch opens a study item (below)
 
 **Never do either of these:**
 
@@ -138,6 +139,27 @@ here" is not a reason to ship a lower standard — it is the reason to explain w
   developer would not have written it themselves
 - Deliver work built on a `Base *` competency without flagging that it is there — even when it is
   correct. Silent correctness teaches nothing, and the `*` exists to be spent
+
+### Stretch work and the learning backlog
+
+A stretch delivered without being understood leaves the developer owning code they cannot maintain.
+So stretch work is not finished when it is committed: it is finished when the developer has studied
+it, or has said when they will.
+
+**When you deliver stretch work** — at the point the task is done, before moving on:
+
+1. **Open a study item.** Append a row to `~/.claude/context/learning_backlog.md`, creating the file
+   if it is missing, in the format `/study` defines (§ *The backlog file*). One row per competency
+   stretched, naming the commits and the paths. Report it in one line; it needs no confirmation —
+   the file is the developer's own learning record, outside the project
+2. **Offer the study now:** *study it now with `/study`, or later?* Either answer is the developer's.
+   "Later" is not "never": the reminders hook shows open items after every reply, and they stay
+   until an exam closes them
+
+Never skip the offer because the work was small or the session is long, and never close an item
+yourself: only a passed `/study` exam sets `mastered`, and only that may move the profile.
+
+### Competency review
 
 At the start of each session, check the `next_review_date` field. If today's date is on or past that date, flag it once:
 > 📋 Competency review due — run `/competency-review` when ready.

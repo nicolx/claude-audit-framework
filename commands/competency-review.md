@@ -19,6 +19,10 @@ Read `~/.claude/context/user_profile.md` in full. Note:
 - The **User-facing language** block — not a competency, so it is not promoted or demoted; it is
   confirmed or corrected
 
+Then read `~/.claude/context/learning_backlog.md`, if it exists (format in `/study`). Group its rows
+by competency: `mastered` rows are evidence already examined on the developer's own code, `open` and
+`studied` rows are stretches not yet understood. Both feed Section A and Section B.
+
 ## Step 2 — Conduct the assessment
 
 Ask the following questions **one section at a time**, waiting for the user's answer before moving to the next.
@@ -52,6 +56,10 @@ For each `Base *` entry, ask two concrete questions that test actual knowledge �
 - Can you write a basic OpenAPI YAML spec for a REST endpoint from scratch?
 - Have you used Swagger UI or a similar tool to document an API?
 
+A competency with a `mastered` backlog row since the last review has already passed an exam on real
+code: ask only the second question, and treat the exam as the first answer. One with `open` or
+`studied` rows is not promoted while they remain — say which items, and suggest `/study`.
+
 For each: if both answers are confidently yes → propose promotion to `Operativo`.
 If one yes, one no → keep `Base *` but note progress.
 If both no → keep `Base *`, note no change.
@@ -66,6 +74,10 @@ Examples by area:
 - **Behat**: Can you write a full feature file with background, scenario outline, and custom step definitions independently?
 - **Cloud**: Can you provision, configure, and connect cloud services (compute, storage, networking) for a new project without following a tutorial?
 - **jQuery**: Can you handle DOM manipulation, AJAX, and event delegation without looking things up?
+
+Mastered backlog rows count here as evidence, never as the verdict: promotion to `Fluente` needs the
+answers above as well, and a competency with several mastered items in the quarter is the strongest
+candidate to ask about.
 
 If answers show deep, automatic command → propose promotion to `Fluente`.
 If answers show competence with occasional hesitation → keep `Operativo`.
