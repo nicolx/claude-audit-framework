@@ -46,16 +46,16 @@ are two further questions. Without a database to ask, both criteria are scored f
 
 **What the audit needs is narrower than read access.** Query analysis reads **schema and statistics**,
 not rows: `information_schema` / `pg_indexes`, `EXPLAIN` (never `EXPLAIN ANALYZE` on anything but a
-plain `SELECT`, and never against production), row counts, and the statement statistics the engine
+plain `SELECT` — it executes the statement), row counts, and the statement statistics the engine
 already aggregates (`pg_stat_statements`, `performance_schema`, the slow query log). Almost nothing
-in 7.9 or 9.8 requires reading a single row of application data — which is exactly why the grant
-should not permit it.
+in 7.9 or 9.8 requires reading a single row of application data, so a grant limited to schema and
+statistics is enough for the audit. The grant must be read-only.
 
 **What to declare** in `.claude/PROJECT_AUDIT_FRAMEWORK.md`: how to reach such a database, which
 environment it is, and what the grant allows. The environment matters as much as the grant: a
 development database with two hundred rows produces query plans that are worse than no evidence,
-because they look like evidence. Representative volume — a restored dump, an anonymised replica, a
-staging database — is what makes a plan mean anything.
+because they look like evidence. Representative volume — a production read replica, a restored
+dump, an anonymised replica, a staging database — is what makes a plan mean anything.
 
 **If it is not available:** say so, score 7.9 and 9.8 from configuration and migrations, state in the
 evidence cell that the finding is unverified against a database, and **do not award 9–10**. An
@@ -2969,13 +2969,14 @@ criterion):
 | 3–4 | Access exists but is precarious: one holder, nothing written down, credentials passed by hand, a dashboard on an account nobody owns, a log readable only on the box |
 | 5–6 | Documented and multi-person, but human-only: a runbook names the dashboards, hosts and commands, and every look is a manual one |
 | 7–8 | Reachable from the development loop: read-only credentials in the operator's environment, wrapped in project commands or an MCP server, so the agent reads logs, metrics and health itself. Anything that mutates production stays a human's action |
-| 9–10 | The agent can also carry out *named* operational procedures end to end — restart a service, tail and rotate a sink, trigger a rollback — each one an explicitly listed and individually approved action with a documented blast radius, leaving an attributable trail, and with the recovery path (10.6) not depending on that access |
+| 9–10 | The agent can also carry out *named* operational procedures end to end — restart a service, tail and rotate a sink, trigger a rollback — each one an explicitly listed action with a documented blast radius, enabled by an explicit project-level grant that a person can revoke, leaving an attributable trail, and with the recovery path (10.6) not depending on that access |
 
 **Good:**
 
 - A runbook that, for each signal in question 1, names where it is, who can reach it, and how to get in
 - Read-only by default: the credential the agent holds reads logs, metrics and health and can do
-  nothing else; any mutating path is separate, explicitly granted, and separately approved
+  nothing else; any mutating path is separate, and explicitly granted by a switch the project
+  records
 - Access expressed as project commands (`make prod-logs SINCE=1h`, `make prod-health`) that are
   allow-listed, so what the agent may do is a reviewable list in the repository rather than a shell
 - One named account per consumer — revocable individually, and its use attributable afterwards

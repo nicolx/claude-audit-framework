@@ -945,6 +945,54 @@ else
 fi
 rm -rf "$PROJ" "$FAKE_HOME"
 
+# ── Production writes switch ─────────────────────────────────────────────────
+
+new_case "Default install scaffolds production writes disabled; check-install reports it"
+PROJ=$(new_project)
+(cd "$PROJ" && bash .claude/framework/scripts/init-project.sh >/dev/null 2>&1)
+expect_count "$PROJ/.claude/PROJECT_AUDIT_FRAMEWORK.md" "Production writes: disabled" 1
+expect_missing_line "$PROJ/.claude/PROJECT_AUDIT_FRAMEWORK.md" "Production writes: enabled"
+OUT=$(cd "$PROJ" && bash .claude/framework/scripts/check-install.sh 2>&1)
+if printf '%s' "$OUT" | grep -q 'Production writes disabled'; then
+    pass "check-install reports the switch"
+else
+    fail "check-install does not report the switch"
+fi
+expect_file "$PROJ/.claude/commands/access-map.md"
+rm -rf "$PROJ"
+
+new_case "--production-writes enables; a later run without it never revokes"
+PROJ=$(new_project)
+(cd "$PROJ" && bash .claude/framework/scripts/init-project.sh --production-writes >/dev/null 2>&1)
+expect_count "$PROJ/.claude/PROJECT_AUDIT_FRAMEWORK.md" "Production writes: enabled" 1
+expect_missing_line "$PROJ/.claude/PROJECT_AUDIT_FRAMEWORK.md" "Production writes: disabled"
+cp "$PROJ/.claude/PROJECT_AUDIT_FRAMEWORK.md" "$PROJ/spec.before"
+(cd "$PROJ" && bash .claude/framework/scripts/init-project.sh --production-writes >/dev/null 2>&1)
+(cd "$PROJ" && bash .claude/framework/scripts/init-project.sh >/dev/null 2>&1)
+if cmp -s "$PROJ/spec.before" "$PROJ/.claude/PROJECT_AUDIT_FRAMEWORK.md"; then
+    pass "re-runs, with and without the flag, leave the spec unchanged"
+else
+    fail "a re-run changed the spec"
+fi
+rm -rf "$PROJ"
+
+new_case "--production-writes on a spec that predates the switch"
+PROJ=$(new_project)
+printf '# Spec\n\n## Production access\n\n| Logs | make prod-logs |\n' > "$PROJ/.claude/PROJECT_AUDIT_FRAMEWORK.md"
+(cd "$PROJ" && bash .claude/framework/scripts/init-project.sh --production-writes >/dev/null 2>&1)
+if awk 'p && NF { exit ($0 != "Production writes: enabled") } $0 == "## Production access" { p = 1 }' \
+        "$PROJ/.claude/PROJECT_AUDIT_FRAMEWORK.md"; then
+    pass "line inserted as the block's first line"
+else
+    fail "line not inserted under the heading"
+fi
+expect_grep "$PROJ/.claude/PROJECT_AUDIT_FRAMEWORK.md" "| Logs | make prod-logs |" "existing rows preserved"
+printf '# Spec\n' > "$PROJ/.claude/PROJECT_AUDIT_FRAMEWORK.md"
+(cd "$PROJ" && bash .claude/framework/scripts/init-project.sh --production-writes >/dev/null 2>&1)
+expect_count "$PROJ/.claude/PROJECT_AUDIT_FRAMEWORK.md" "## Production access" 1
+expect_count "$PROJ/.claude/PROJECT_AUDIT_FRAMEWORK.md" "Production writes: enabled" 1
+rm -rf "$PROJ"
+
 # ── Summary ──────────────────────────────────────────────────────────────────
 
 echo ""

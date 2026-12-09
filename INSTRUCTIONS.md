@@ -9,9 +9,9 @@ This file is included via `@.claude/framework/INSTRUCTIONS.md` in the project's 
 
 Several sections below describe a condition worth raising when a session opens: a stale command
 copy, an upstream release, a missing developer profile, a competency review due, absent
-specialization files, no `.claudeignore`, an audit older than three months. Each is individually
-reasonable. Together they would greet a freshly installed project with five warning blocks before
-answering its first question.
+specialization files, no `.claudeignore`, production not mapped, an audit older than three months.
+Each is individually reasonable. Together they would greet a freshly installed project with five
+warning blocks before answering its first question.
 
 So treat them as inputs, not as outputs. Collect whatever applies, then:
 
@@ -433,64 +433,82 @@ Author the text in English: it is the source and the fallback, so a locale missi
 
 Some projects declare a database for query analysis, in the **Database access for query analysis**
 section of `.claude/PROJECT_AUDIT_FRAMEWORK.md`. It exists so that subcriteria 7.9 and 9.8 can be
-answered from reality rather than from configuration. Treat it as narrowly as it was granted.
+answered from reality rather than from configuration.
 
 **What it is for:** schema and index inventory, `EXPLAIN` on a query whose plan is in question, row
 counts and table sizes, and the statement statistics the engine already aggregates
-(`pg_stat_statements`, `performance_schema`, the slow query log).
+(`pg_stat_statements`, `performance_schema`, the slow query log). None of that needs a row: reach for
+`COUNT(*)`, `information_schema` and the planner's statistics before a `SELECT` on an application
+table.
 
 **Rules, all of them hard:**
 
-- **Never read application data.** Query analysis needs statistics, not rows. If you catch yourself
-  writing `SELECT` against an application table to "see what the data looks like", stop — use
-  `COUNT(*)`, `information_schema`, or the planner's own statistics instead.
-- **`EXPLAIN`, not `EXPLAIN ANALYZE`**, unless the statement is a plain `SELECT` *and* the target is
-  not production. `EXPLAIN ANALYZE` executes the statement.
-- **Nothing that writes.** No `INSERT`, `UPDATE`, `DELETE`, `CREATE`, `ALTER`, `VACUUM`, `ANALYZE`,
-  no session settings. Not even to test whether the grant would refuse — if it would not, that is a
-  finding to report, not a permission to use.
+- **Reading and writing follow § Production access below**, whatever environment the database is —
+  the minimal-read default, the write switch, and a wider grant the project already made.
+- **`EXPLAIN ANALYZE` executes the statement.** Only on a plain `SELECT`, and then it is a read like
+  any other: bounded, or asked for first.
 - **Never put row data in the audit evidence bundle.** It lands in a scratch file and in ten agents'
   context. Schema, counts and plans only.
 - **Never print, echo or log the connection string or its credentials**, in output, in a report, or
   in a committed file. Read it from the environment the declaration names.
-- **Ask before anything outside this list.** Widening the scope of database access is the user's
-  call, in the moment, every time.
 
 **If the section is absent,** do not go looking for credentials in `.env` files, config, or the
-history. Score 7.9 and 9.8 from configuration, say so, and mention once that declaring a database
-would let those two be verified.
+history. Score 7.9 and 9.8 from configuration, say so, and mention once that `/access-map` would let
+those two be verified.
 
 ### Production access
 
-Some projects open a path to the running system, in the **Production access** section of
-`.claude/PROJECT_AUDIT_FRAMEWORK.md`. It exists so that a question about production can be answered
-from production — logs, metrics, health, error tracking — instead of from a pasted excerpt. The
-section is also the boundary: it is the list of what may be used, not an example of it.
+The **Production access** section of `.claude/PROJECT_AUDIT_FRAMEWORK.md` maps every point where the
+running system can be read — monitoring, logs, error tracking, servers and processes, the deploy
+pipeline, the database, analytics, reports — and the path that reaches each. `/access-map` writes it.
+It exists so that a question about production, an audit's or a day-to-day one, is answered from
+production instead of from a pasted excerpt: every point left unmapped is a question answered through
+a person. The section is also the boundary: it is the list of what may be used, not an example of it.
+
+**Read access is something the developer can grant and should.** Reads through a declared path need
+no approval, so each one granted is a relay removed. When a session has to ask a person what
+production did, and the point it needed is not in the section, say so in one line and name
+`/access-map`.
 
 **Rules, all of them hard:**
 
 - **Only the paths the section declares.** A credential that happens to work, an SSH host found in a
   deploy script, a dashboard URL in the README — none of those are grants. If it is not in the
   section, it is not available, and finding it is a 9.9 finding to report rather than a door to use.
-- **Read-only unless the section names the action.** Reading logs, metrics, health and error reports
-  is the default. A mutating action — restart, rollback, migration, purge, scaling, anything that
-  writes — must be named in the section *and* approved in the moment, every single time. "It is
-  allow-listed" is not approval; it is permission to ask.
-- **Say what you are about to run, before you run it**, naming the host or service it will touch.
+- **Reads are allowed, and minimal by default.** Logs, metrics, health, error reports, deploy state,
+  analytics, reports and database rows are read without asking. Read what the question turns on: the
+  columns, rows and time range it needs, a `LIMIT`, a `WHERE` on a key, a bounded `SINCE`. A read
+  with no such bound — a full-table `SELECT`, an export, a log pull over days, a query heavy enough to
+  load the primary — is asked for first, in one line naming what it reads and why.
+- **Writes only behind the switch.** The section's first line is `Production writes: enabled` or
+  `disabled`. `init-project.sh --production-writes` turns it on; a person may change it, a session
+  never does. Enabled, a write through a declared path — restart, rollback, migration, `UPDATE`,
+  purge, scaling — goes ahead without asking, except what the section lists under *Never*. Disabled,
+  absent or any other value, nothing that writes: give the command and let a person run it. Not even
+  to test whether the grant would refuse — if it would not, that is a finding to report.
+- **Say what you are about to run, before you run it**, naming the host or service it will touch,
+  and for a write what it changes.
 - **Never widen the grant to get an answer.** No shelling into a host whose declared path is a
   command, no reading a file the command does not expose, no second hop from the host you reached.
 - **Never print, echo or log a credential or a connection string** — in output, in a report, or in a
   committed file. Read them from the environment the declaration names.
-- **Production data stays out of the repository and out of the evidence bundle.** Log lines carry
-  customer identifiers, tokens and payloads. Quote the minimum a finding needs, redacted, and never
-  paste a raw excerpt into a committed file.
+- **Production data stays out of the repository and out of the evidence bundle.** Log lines and rows
+  carry customer identifiers, tokens and payloads. Quote the minimum an answer needs, redacted, and
+  never paste a raw excerpt into a committed file.
 - **Report what the access told you, including when it contradicts the declaration.** A host that
   does not answer, a dashboard that has been empty for months, a token with more rights than the
   section claims — each is a finding about 9.9, and more useful than the diagnosis you were after.
 
-**If the section is absent,** do not go looking for a way in — not in `.env`, not in deploy scripts,
-not in the shell history. Work from the code, say that production was not reachable, and mention once
-that declaring a path would let 9.9 be scored above its human-only ceiling.
+**A wider grant the project already made stands.** If the project's `CLAUDE.md`, its
+`.claude/settings.json` or the section itself already allows more — unrestricted reads, a write
+without the switch, a write without asking — that is the grant, and the rules above never narrow it.
+They are the floor for a project that has said nothing, not a ceiling over one that has. A section
+written before the switch existed keeps the rule it was written under: the mutating actions it names,
+each approved in the moment.
+
+**If the section is absent or unfilled,** do not go looking for a way in — not in `.env`, not in
+deploy scripts, not in the shell history. Work from the code, say that production was not reachable,
+and add `Production is not mapped — /access-map` to the session-start notice.
 
 ### Team census
 

@@ -2,13 +2,16 @@
 # init-project.sh — Initialize claude-audit-framework in a project
 # Run from the project root after adding the submodule:
 #   git submodule add git@github.com:nicolx/claude-audit-framework.git .claude/framework
-#   bash .claude/framework/scripts/init-project.sh [--with-hooks] [--no-git-permissions]
+#   bash .claude/framework/scripts/init-project.sh [--with-hooks] [--no-git-permissions] [--production-writes]
 #
 #   --with-hooks          also install the PostToolUse hook that runs fast per-file
 #                         checks after every edit. Opt-in: it changes how the harness
 #                         behaves, so it is never installed silently.
 #   --no-git-permissions  do not grant `git add`, `git commit` and a bare `git push`
 #                         in .claude/settings.json — principle 25's default.
+#   --production-writes   let sessions write to production through the paths the
+#                         Production access block declares. Recorded in that block;
+#                         a later run without the flag leaves it as it is.
 #
 # Exit codes:  0 installed and conformant · 1 installed but not conformant · 2 cannot run
 
@@ -16,11 +19,13 @@ set -euo pipefail
 
 WITH_HOOKS=0
 GIT_PERMISSIONS=1
+PRODUCTION_WRITES=0
 for arg in "$@"; do
     case "$arg" in
         --with-hooks) WITH_HOOKS=1 ;;
         --no-git-permissions) GIT_PERMISSIONS=0 ;;
-        *) echo "❌ Unknown option: $arg"; echo "   Usage: init-project.sh [--with-hooks] [--no-git-permissions]"; exit 2 ;;
+        --production-writes) PRODUCTION_WRITES=1 ;;
+        *) echo "❌ Unknown option: $arg"; echo "   Usage: init-project.sh [--with-hooks] [--no-git-permissions] [--production-writes]"; exit 2 ;;
     esac
 done
 
@@ -138,6 +143,35 @@ else
 fi
 
 echo ""
+
+# ── Step 2b — Production writes switch (opt-in) ───────────────────────────────
+# The flag only ever turns writes on. Without it the line stays as the project
+# has it, so an upgrade that re-runs this script never revokes a grant.
+
+if [ "$PRODUCTION_WRITES" -eq 1 ]; then
+    SPEC_FILE="$PROJECT_ROOT/.claude/PROJECT_AUDIT_FRAMEWORK.md"
+    WRITES_LINE="Production writes: enabled"
+    if grep -qx "$WRITES_LINE" "$SPEC_FILE"; then
+        echo "  ↩  Production writes already enabled (skipped)"
+    else
+        TEMP=$(mktemp)
+        if grep -q '^Production writes:' "$SPEC_FILE"; then
+            sed "s/^Production writes:.*$/$WRITES_LINE/" "$SPEC_FILE" > "$TEMP"
+        elif grep -qx '## Production access' "$SPEC_FILE"; then
+            awk -v line="$WRITES_LINE" '{ print }
+                $0 == "## Production access" && !done { print ""; print line; done = 1 }' \
+                "$SPEC_FILE" > "$TEMP"
+        else
+            cat "$SPEC_FILE" > "$TEMP"
+            printf '\n## Production access\n\n%s\n' "$WRITES_LINE" >> "$TEMP"
+        fi
+        mv "$TEMP" "$SPEC_FILE"
+        echo "  ✓  Production writes enabled in .claude/PROJECT_AUDIT_FRAMEWORK.md"
+        echo "     Sessions may write through the paths the Production access block declares,"
+        echo "     without asking. To revoke, set the line to: Production writes: disabled"
+    fi
+    echo ""
+fi
 
 # ── Step 3 — Exclude .claude/ from git archive (deploy) ──────────────────────
 
@@ -303,6 +337,12 @@ echo "  $STEP. Edit PROJECT_AUDIT_FRAMEWORK.md — add stack-specific quality cr
 echo "         Includes declaring a read-only database for query analysis (7.9, 9.8), or that none exists"
 STEP=$((STEP + 1))
 echo "  $STEP. Edit CODING_STANDARDS.md        — add language-specific conventions"
+STEP=$((STEP + 1))
+echo "  $STEP. Open Claude Code and run /access-map — give Claude read access to production"
+echo "         Monitoring, logs, errors, servers, deploys, database, analytics, reports."
+echo "         Reads through a mapped path need no approval: each one you grant is a question"
+echo "         Claude answers from production instead of asking you to paste it."
+echo "         Writes stay off unless you re-run this script with --production-writes."
 STEP=$((STEP + 1))
 
 if [ ! -f "$PROJECT_ROOT/.claudeignore" ]; then

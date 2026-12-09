@@ -59,16 +59,17 @@ In order of how much it is worth:
 
 1. **Measurement**, if the project declared a path to it. The **Database access for query analysis**
    and **Production access** blocks of `.claude/PROJECT_AUDIT_FRAMEWORK.md` are the whole boundary,
-   and their rules in `.claude/framework/INSTRUCTIONS.md` are hard: statistics not rows, `EXPLAIN`
-   and not `EXPLAIN ANALYZE` against production, nothing that writes, no credential printed, no
-   second hop. Read that section before using either, and never widen a grant to get an answer.
+   and their rules in `.claude/framework/INSTRUCTIONS.md` are hard. Read that section before using
+   either, and never widen a grant to get an answer. Your own mandate is narrower than the session's:
+   statistics and plans rather than rows, and nothing that writes even where the project has enabled
+   production writes — that switch is for the session that operates, not for a reviewer.
    Being unable to reach something is a finding you report, not a problem you route around.
 2. **The schema and the plan** — row counts, index inventory, `EXPLAIN` on the query in question.
 3. **The code**, read at the call site and one level up. A repository method is innocent until you
    see where it is called from.
 
-If neither block is declared, say so once, score from the code, and mention that declaring a
-read-only database would let 7.9 and 9.8 be answered from reality instead of configuration. Do not
+If neither block is declared, say so once, score from the code, and mention that `/access-map`
+would let 7.9 and 9.8 be answered from reality instead of configuration. Do not
 go looking for credentials in `.env`, in config, or in the history.
 
 **Never generate load.** No load test, no benchmark against a shared environment, no loop that

@@ -39,14 +39,14 @@ identifier and never running an attack. None of the four edits anything, and non
   `INSTRUCTIONS.md` carries the routing: which agent a session reaches for, and the two rules that
   bound all of them — an agent is a lens rather than a permission upgrade, and it returns evidence
   rather than a decision
-- **Skill commands**: `/project-audit`, `/product-tour`, `/drain-backlog`, `/dr-drill`, `/team-census`, `/competency-review`, `/init-profile`
+- **Skill commands**: `/project-audit`, `/product-tour`, `/drain-backlog`, `/dr-drill`, `/team-census`, `/access-map`, `/competency-review`, `/init-profile`
 
 ## Add to a project
 
 ```bash
 # Add the submodule — pin a released version rather than tracking main
 git submodule add git@github.com:nicolx/claude-audit-framework.git .claude/framework
-git -C .claude/framework checkout v1.40.0
+git -C .claude/framework checkout v1.41.0
 
 # Bootstrap: installs the commands, scaffolds the project files, records the version,
 # and grants git add, git commit and a bare git push in .claude/settings.json
@@ -55,6 +55,11 @@ bash .claude/framework/scripts/init-project.sh
 
 # Optional: also install the per-file check hook (see "Enforcement" below)
 bash .claude/framework/scripts/init-project.sh --with-hooks
+
+# Optional: let sessions write to production through the paths /access-map declares,
+# without asking. Recorded in the Production access block; a later run without the
+# flag never revokes it. Reads need no flag: they are always allowed
+bash .claude/framework/scripts/init-project.sh --production-writes
 ```
 
 Then edit the generated `CLAUDE.md`, `.claude/PROJECT_AUDIT_FRAMEWORK.md`, and
@@ -86,6 +91,7 @@ Most of it is competency levels. One block is not: the natural language you work
 | `/product-tour` | Writes down what the software actually does, from its entry points: a task-organised manual for users and for developers joining the team, Marp slides derived from it, and — where the **Product tour** block declares a non-production target — a recording of the real application. Every task cites the entry point it rests on, and a report lists where the code and the product context disagree. `--check` reports drift without writing; it is how 0.9 is scored |
 | `/drain-backlog` | Implements the specs waiting in the repository, one at a time. Ingests PRDs and ARDs dropped in the declared inbox — status in their frontmatter, never in a folder — then for each `todo` spec checks readiness against 0.3, has `architect` plan it, `implementer` build it and `pr-critic` review it, and delivers within the Delivery convention. A spec it cannot build as written is marked `blocked` with the reason, never rewritten. Plans are approved by a person unless the **Backlog drain** block grants otherwise; `--dry-run` shows the queue and its readiness without writing |
 | `/team-census` | Records who writes, reviews, releases and consumes a version of this project, into the **Team census** block. Drafts it from the git history and asks only what the history cannot know. It is what makes Category 10 proportional — a practice that protects nobody is not scored as a gap |
+| `/access-map` | Maps every point where production can be read — monitoring, logs, errors, servers, deploys, database, analytics, reports — into the **Production access** block, with the read path a session uses for each. Reads the repository first and asks only what it cannot know, checks each path resolves with one cheap read, and proposes the allow-list entries. Reads through a mapped path need no approval, so every point granted is a question answered from production instead of from a pasted excerpt. It never turns writes on |
 | `/competency-review` | Quarterly review and update of your developer profile |
 | `/dr-drill` | Runs the project's committed disaster-recovery drill against the disposable target declared in `.claude/PROJECT_AUDIT_FRAMEWORK.md`, verifies the restore actually restored something, and writes a receipt for 9.10. Refuses to start without that declaration; read-only against production and the backup store; `--dry-run` checks the setup without restoring |
 
@@ -100,7 +106,7 @@ a framework that is present and doing nothing.
 bash .claude/framework/scripts/check-updates.sh
 
 # 2. Move to it
-cd .claude/framework && git fetch --tags && git checkout v1.40.0 && cd ../..
+cd .claude/framework && git fetch --tags && git checkout v1.41.0 && cd ../..
 
 # 3. Make the install conformant with the new version — migrations included
 bash .claude/framework/scripts/init-project.sh
@@ -108,7 +114,7 @@ bash .claude/framework/scripts/init-project.sh
 # 4. Verify, and read what it says
 bash .claude/framework/scripts/check-install.sh
 
-git add .claude/ CLAUDE.md && git commit -m "chore: update claude-audit-framework to v1.40.0"
+git add .claude/ CLAUDE.md && git commit -m "chore: update claude-audit-framework to v1.41.0"
 ```
 
 Three scripts, three questions, no overlap:
@@ -131,7 +137,7 @@ entries you need are named rather than hunted for. `init-project.sh` migrates ev
 automatically and is idempotent, so there is no version-by-version upgrade path to follow: you can
 go from any older version straight to the newest one.
 
-The conformance rules ship *inside* each version, so checking out `v1.40.0` gets you `v1.40.0`'s
+The conformance rules ship *inside* each version, so checking out `v1.41.0` gets you `v1.41.0`'s
 checks with no lookup table to keep in sync.
 
 **One thing is never automatic: a declaration block added by a later version.** `init-project.sh`
@@ -232,7 +238,7 @@ rather than how it reads the code. Leaving one out is a legitimate answer; it ju
 |---|---|
 | `Database access for query analysis` | 7.9 and 9.8 are scored from configuration, capped at 8 |
 | `Security verification` | 8.7 is scored against ASVS L1 in every exposed chapter, capped at 6 |
-| `Production access` | No production path is open to a session; 9.9 is scored on what a person can reach |
+| `Production access` | No production path is open to a session; 9.9 is scored on what a person can reach, and every question about production goes through a person. `/access-map` writes it |
 | `Team census` | The team shape is read from the git history, which knows who committed and not who is still here |
 | `Delivery convention` | A session commits and pushes the checked-out branch without force, and asks before anything else; 10.15 is scored on what the history shows |
 | `Disaster recovery drill` | `/dr-drill` has nothing to run, and 9.10 is scored from the runbook |

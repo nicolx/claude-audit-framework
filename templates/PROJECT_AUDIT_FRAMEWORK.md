@@ -57,9 +57,11 @@ Example:
 declare how to reach a database with representative volume — or state that none is available and
 accept that both are capped at 8.
 
-The grant should allow **schema and statistics, not rows**: `information_schema`, index inventory,
-`EXPLAIN`, row counts, and the engine's own statement statistics. Query analysis needs none of the
-application's data, so the grant should not permit reading it.
+The grant must be **read-only**. Query analysis itself reads schema and statistics —
+`information_schema`, index inventory, `EXPLAIN`, row counts, the engine's own statement statistics
+— so a grant limited to those is enough for the audit. A production read replica has the most
+representative volume of all; if the **Production access** block already maps one, point at that
+row instead of declaring a second path.
 
 Example:
 
@@ -68,9 +70,9 @@ Example:
 | Command | `make db-analyse` (wraps `psql "$AUDIT_DB_URL"`) |
 | Environment | staging, restored nightly from an anonymised production dump |
 | Volume | representative — ~2M rows in `orders`, ~400k in `invoices` |
-| Grant | `audit_ro`: `USAGE` on schema, `SELECT` on `information_schema` and `pg_catalog`, `pg_read_all_stats`; **no** `SELECT` on application tables |
+| Grant | `audit_ro`: `USAGE` on schema, `SELECT` on `information_schema` and `pg_catalog`, `pg_read_all_stats` |
 | Credentials | `AUDIT_DB_URL` in the developer's environment; never in the repo |
-| Out of bounds | production, `EXPLAIN ANALYZE`, any statement that is not a read of schema or statistics |
+| Out of bounds | `EXPLAIN ANALYZE` on anything but a plain `SELECT`, any statement that writes |
 
 If no such database exists: "Not available — 7.9 and 9.8 are scored from configuration only."]
 
@@ -113,23 +115,36 @@ If there is none: 8.7 is scored against L1 in every exposed chapter, and capped 
 
 ## Production access
 
-[Declares what 9.9 is scored against, and bounds what a session may do with it. List every production
-signal the project has and the path that reaches it; mark explicitly which of those paths Claude may
-use. Read-only is the default — a mutating path belongs here only if the team means it to be used,
-and only named action by named action.
+Production writes: disabled
+
+[Maps every point where the running system can be read, and the path that reaches each — `/access-map`
+writes this block. Reads through a declared path are always allowed; every point left out is a
+question a session answers through a person, so map all the ones that exist. Writes are allowed only
+when the line above reads `enabled`, which `bash .claude/framework/scripts/init-project.sh
+--production-writes` sets; keep that line when you replace this paragraph.
+
+One row per point. Delete a row the project does not have, and write "none" where it has the point
+but no path a session may use. Declares what 9.9 is scored against.
 
 Example:
 
-| Field | Value |
-|---|---|
-| Logs | `make prod-logs SINCE=1h` — wraps `ssh observer@app-1 journalctl -u app`; account has no shell and no write |
-| Metrics | Grafana `https://grafana.example.com`, dashboard `app / oncall` — viewer role, SSO |
-| Errors | Sentry org `acme`, project `app` — MCP server `sentry`, read-scoped token |
-| Health | `make prod-health` — `/healthz` on every instance |
-| Agent path | the `make` targets above, allow-listed in `.claude/settings.json`. No interactive shell |
-| Credentials | `PROD_OBSERVER_KEY`, `SENTRY_TOKEN` in the operator's environment; never in the repo |
-| Mutating actions | none allow-listed — `make prod-restart` and `make prod-rollback` are run by a person |
-| Out of bounds | a shell on production, anything that writes, and reading application data out of the logs |
+| Point | Path | Access |
+|---|---|---|
+| Logs | `make prod-logs SINCE=1h` — wraps `ssh observer@app-1 journalctl -u app`; no shell, no write | read |
+| Metrics and monitoring | Grafana `https://grafana.example.com`, dashboard `app / oncall` — MCP server `grafana`, viewer token | read |
+| Errors | Sentry org `acme`, project `app` — MCP server `sentry`, read-scoped token | read |
+| Uptime and alerting | Better Stack — API token, read scope | read |
+| Servers and processes | `make prod-status` — container state and resource use on every host | read |
+| Deploy pipeline | `gh run list --workflow deploy`, `gh run view` | read |
+| Database | `psql "$PROD_RO_URL"` — read replica, role `claude_ro` with `default_transaction_read_only` | read |
+| Analytics | Plausible — Stats API key for `app.example.com` | read |
+| Reports and BI | Metabase — API key in the `Viewers` group | read |
+| Queues and scheduled jobs | `make prod-queues` — Horizon status and failed-job count | read |
+| Payments | Stripe — restricted key, read on charges and subscriptions | read |
+| Mutating actions | `make prod-restart`, `make prod-rollback`, `make migrate-prod` | write — only while writes are enabled |
+| Never | `DROP`, `TRUNCATE`, a `DELETE` or `UPDATE` without `WHERE`, deleting a backup | — |
+| Credentials | `PROD_OBSERVER_KEY`, `PROD_RO_URL`, `SENTRY_TOKEN` in the operator's environment; never in the repo | — |
+| Agent path | the commands above allow-listed in `.claude/settings.json`; the MCP servers in the operator's user config | — |
 
 If there is none: "Not available — no production path is open to a session; 9.9 is scored on what a
 person can reach."]

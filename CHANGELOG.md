@@ -8,6 +8,48 @@ Because consumer projects load this framework into every Claude Code session, a 
 about *their* sessions: **major** means they must change something in their own project,
 **minor** adds criteria or commands, **patch** corrects and clarifies.
 
+## [1.41.0] — 2026-12-09
+
+Production access was framed as an exception to justify, so most projects never declared it, and
+every question about production went through a person pasting an excerpt. Reads are now the default
+the framework asks for, and writes a switch the developer turns on once.
+
+### Added
+
+- **`/access-map`** — maps every point where production can be read (monitoring, logs, errors,
+  servers and processes, the deploy pipeline, the database, analytics, reports, queues, payments)
+  into the **Production access** block, with the read path a session uses for each. It reads the
+  repository before asking, checks each path with one cheap read, proposes the allow-list entries as
+  a diff that only adds, and never turns writes on.
+- **`init-project.sh --production-writes`** — sets `Production writes: enabled`, the block's new first
+  line. It only ever turns writes on: a later run without the flag, an upgrade included, leaves the
+  line as it is. A spec without the line gets it under its `## Production access` heading, or a new
+  block when there is none. `check-install.sh` reports the switch's value on every run.
+- **The installer's next steps and the session-start notice** point at `/access-map` while production
+  is not mapped.
+- **Cases in `test-install-cycle.sh`** — the default, the flag, re-runs with and without it, and a
+  spec that predates the switch.
+
+### Changed
+
+- **Reads through a declared path need no approval**, database rows included. They are minimal by
+  default — the columns, rows and time range the question turns on — and a read with no bound is
+  asked for first. `INSTRUCTIONS.md` § *Database access* now defers to § *Production access* for
+  reading and writing, instead of forbidding rows outright.
+- **Writes need the switch and nothing else.** Enabled, a write through a declared path goes ahead
+  without asking, except what the block lists under *Never*; disabled or absent, nothing writes.
+- **A wider grant the project already made stands.** Unrestricted reads or writes allowed in the
+  project's `CLAUDE.md`, `settings.json` or the block itself are never narrowed. A block written
+  before the switch keeps its own rule: the actions it names, each approved in the moment.
+- **The Production access template** is a map, one row per point, with the read path and the access
+  level each one has. The Database access template drops production from out of bounds and suggests
+  pointing at the production database row instead of declaring a second path.
+- **Precondition 4** no longer rules production out for query analysis; the grant must be read-only.
+- **9.9 at 9–10** asks for writes enabled by an explicit, revocable project-level grant rather than
+  each one approved individually. The *Good* list says the same.
+- **`scalability-devops`** points at the rules rather than restating them, and keeps its own narrower
+  mandate: statistics and plans, nothing that writes even with the switch on.
+
 ## [1.40.0] — 2026-12-09
 
 A migration that renamed a table, shipped with the code that used the new name, left a rollback

@@ -299,7 +299,8 @@ fi
 
 # ── Declaration blocks the template offers and this project does not carry ───
 # init-project.sh never writes a declaration block: it is a grant of authority only
-# the developer can make. A new block is additive, so no `### Breaking` section
+# the developer can make. Its one exception is the Production writes line, and only
+# on the developer's own --production-writes. A new block is additive, so no `### Breaking` section
 # announces it; comparing the template against the project surfaces every one.
 
 TEMPLATE_SPEC="$FRAMEWORK_DIR/templates/PROJECT_AUDIT_FRAMEWORK.md"
@@ -326,6 +327,21 @@ EOF
     elif [ "$BLOCK_COUNT" -gt 0 ]; then
         ok "All $BLOCK_COUNT declaration blocks present in .claude/PROJECT_AUDIT_FRAMEWORK.md"
     fi
+fi
+
+# ── Production writes switch ─────────────────────────────────────────────────
+# Reported whatever its value, so a grant to write is never in effect unseen.
+
+if [ -f "$PROJECT_SPEC" ]; then
+    WRITES_VALUE=$(grep '^Production writes:' "$PROJECT_SPEC" | head -1 | sed 's/^Production writes:[[:space:]]*//; s/[[:space:]]*$//')
+    case "$WRITES_VALUE" in
+        "") ;;
+        enabled) ok "Production writes enabled — sessions may write through the declared paths without asking" ;;
+        disabled) ok "Production writes disabled — sessions read production, never write" ;;
+        *) warn "Production writes line reads '$(sanitize_display "$WRITES_VALUE")' — neither enabled nor disabled" \
+                "A session treats it as disabled." \
+                "→ set it to 'Production writes: disabled', or run init-project.sh --production-writes" ;;
+    esac
 fi
 
 # ── Breaking changes between the recorded install and this version ───────────
