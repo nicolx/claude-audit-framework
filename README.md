@@ -46,7 +46,7 @@ identifier and never running an attack. None of the four edits anything, and non
 ```bash
 # Add the submodule — pin a released version rather than tracking main
 git submodule add git@github.com:nicolx/claude-audit-framework.git .claude/framework
-git -C .claude/framework checkout v1.42.0
+git -C .claude/framework checkout v1.43.0
 
 # Bootstrap: installs the commands, scaffolds the project files, records the version,
 # grants git add, git commit and a bare git push in .claude/settings.json, and wires
@@ -107,7 +107,7 @@ a framework that is present and doing nothing.
 bash .claude/framework/scripts/check-updates.sh
 
 # 2. Move to it
-cd .claude/framework && git fetch --tags && git checkout v1.42.0 && cd ../..
+cd .claude/framework && git fetch --tags && git checkout v1.43.0 && cd ../..
 
 # 3. Make the install conformant with the new version — migrations included
 bash .claude/framework/scripts/init-project.sh
@@ -115,7 +115,7 @@ bash .claude/framework/scripts/init-project.sh
 # 4. Verify, and read what it says
 bash .claude/framework/scripts/check-install.sh
 
-git add .claude/ CLAUDE.md && git commit -m "chore: update claude-audit-framework to v1.42.0"
+git add .claude/ CLAUDE.md && git commit -m "chore: update claude-audit-framework to v1.43.0"
 ```
 
 Three scripts, three questions, no overlap:
@@ -138,7 +138,7 @@ entries you need are named rather than hunted for. `init-project.sh` migrates ev
 automatically and is idempotent, so there is no version-by-version upgrade path to follow: you can
 go from any older version straight to the newest one.
 
-The conformance rules ship *inside* each version, so checking out `v1.42.0` gets you `v1.42.0`'s
+The conformance rules ship *inside* each version, so checking out `v1.43.0` gets you `v1.43.0`'s
 checks with no lookup table to keep in sync.
 
 **One thing is never automatic: a declaration block added by a later version.** `init-project.sh`
@@ -198,11 +198,14 @@ census past its review date, command copies older than the submodule, a newer re
 already fetched — are easy to forget between sessions. `init-project.sh` wires a `Stop` hook that
 runs `.claude/framework/scripts/reminders.sh` after every reply and shows one line per item due, so
 they stay visible until done. It runs in place from the submodule, so new reminders arrive with an
-upgrade; it is read-only, local, and silent when nothing is due. Run it by hand any time; pass
-`--no-reminders` to `init-project.sh` to leave it out.
+upgrade; it never writes to the project, and it is silent when nothing is due. Run it by hand any
+time; pass `--no-reminders` to `init-project.sh` to leave it out.
 
-It never contacts the remote: a release nobody has fetched stays invisible to it, and
-`check-updates.sh` is the deliberate check.
+So that a new release can show up at all, the hook runs `git fetch --tags` in the submodule at most
+once a day, in the background and without prompts; the release appears from the next reply on.
+Set `CLAUDE_AUDIT_NO_FETCH=1` — in the `env` block of `.claude/settings.json`, for instance — to
+keep it offline. If your ssh agent asks for confirmation on every use, that is one prompt a day.
+`check-updates.sh` remains the deliberate check, with the releases in between and what they break.
 
 ## Versioning
 

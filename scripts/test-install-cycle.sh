@@ -279,6 +279,41 @@ OUT=$(cd "$PROJ" && HOME="$PROJ" bash .claude/framework/scripts/reminders.sh --h
 if [ -z "$OUT" ]; then pass "nothing due: no output"; else fail "nothing due, yet:"; indent "$OUT"; fi
 rm -rf "$PROJ"
 
+new_case "reminders.sh --hook: fetches tags at most once a day, in the background"
+read -r PROJ UPSTREAM <<EOF
+$(new_submodule_project)
+EOF
+if [ ! -e "$PROJ/.claude/framework/.git" ]; then
+    fail "submodule fixture failed"
+else
+    git -C "$UPSTREAM" commit -q --allow-empty -m "feat: third release"
+    git -C "$UPSTREAM" tag -a v1.2.0 -m v1.2.0
+    # wait_for_tag <tag> — true once the submodule has it; gives up after ~10s.
+    wait_for_tag() {
+        local i=0
+        while [ $i -lt 50 ]; do
+            git -C "$PROJ/.claude/framework" rev-parse -q --verify "refs/tags/$1" >/dev/null && return 0
+            sleep 0.2; i=$((i + 1))
+        done
+        return 1
+    }
+    (cd "$PROJ" && HOME="$PROJ" CLAUDE_AUDIT_NO_FETCH=1 bash .claude/framework/scripts/reminders.sh --hook >/dev/null)
+    if git -C "$PROJ/.claude/framework" rev-parse -q --verify refs/tags/v1.2.0 >/dev/null; then
+        fail "CLAUDE_AUDIT_NO_FETCH=1 still fetched"
+    else
+        pass "CLAUDE_AUDIT_NO_FETCH=1: no fetch"
+    fi
+    (cd "$PROJ" && HOME="$PROJ" bash .claude/framework/scripts/reminders.sh >/dev/null)
+    (cd "$PROJ" && HOME="$PROJ" bash .claude/framework/scripts/reminders.sh --hook >/dev/null)
+    if wait_for_tag v1.2.0; then pass "first hook run fetched the new tag"; else fail "v1.2.0 never arrived"; fi
+    OUT=$(cd "$PROJ" && HOME="$PROJ" bash .claude/framework/scripts/reminders.sh --hook)
+    case "$OUT" in *"v1.2.0 is available"*) pass "the next reply reports it" ;; *) fail "not reported:"; indent "$OUT" ;; esac
+    git -C "$UPSTREAM" tag -a v1.3.0 -m v1.3.0
+    (cd "$PROJ" && HOME="$PROJ" bash .claude/framework/scripts/reminders.sh --hook >/dev/null)
+    if wait_for_tag v1.3.0; then fail "fetched twice the same day"; else pass "same day: no second fetch"; fi
+fi
+rm -rf "$(dirname "$PROJ")"
+
 # ── Case 7 — --with-hooks on a project with no settings.json ─────────────────
 
 new_case "--with-hooks: installs the script and wires settings.json"

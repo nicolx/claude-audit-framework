@@ -8,6 +8,23 @@ Because consumer projects load this framework into every Claude Code session, a 
 about *their* sessions: **major** means they must change something in their own project,
 **minor** adds criteria or commands, **patch** corrects and clarifies.
 
+## [1.43.0] — 2026-12-09
+
+A reminder that a new release exists could only fire on tags somebody had already fetched, which in
+practice meant never. The reminders hook now fetches them itself, once a day.
+
+### Added
+
+- **Daily tag fetch in the reminders hook** — with `--hook`, `reminders.sh` starts a background
+  `git fetch --tags` in the framework submodule when the last one is more than a day old. The stamp
+  lives in the submodule's git directory, so the project's working tree is never touched; it is set
+  before the fetch, so a failing remote is retried the next day, not after every reply. Nothing may
+  prompt: no terminal, ssh in batch mode unless the developer configured their own ssh command, and
+  a stalled https transfer gives up. A new release shows from the next reply on.
+  `CLAUDE_AUDIT_NO_FETCH=1` keeps the hook offline; run by hand, the script never fetches.
+- **A case in `test-install-cycle.sh`** against a real submodule — the opt-out, the first fetch,
+  the reminder on the next run, and no second fetch the same day.
+
 ## [1.42.0] — 2026-12-09
 
 The framework's dated obligations — a competency review, an audit gone stale, a census past its

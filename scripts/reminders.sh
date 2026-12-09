@@ -9,8 +9,12 @@
 #   bash .claude/framework/scripts/reminders.sh           one line per reminder
 #   bash .claude/framework/scripts/reminders.sh --hook    a Stop-hook systemMessage
 #
-# Read-only and local: no network, nothing written. Runs after every reply when
-# wired as a Stop hook, so it stays cheap. Nothing due → no output.
+# Runs after every reply when wired as a Stop hook, so it stays cheap. Nothing
+# due → no output. It never writes to the project. With --hook, and at most once a
+# day, it starts a background `git fetch --tags` in the framework submodule so a new
+# release can be seen at all; the result shows from the next reply on. Set
+# CLAUDE_AUDIT_NO_FETCH=1 (e.g. in settings.json "env") to keep it fully offline.
+# Without --hook it is always offline.
 #
 # Exit code is always 0. A Stop hook exiting 2 would stop Claude from finishing
 # its turn, so no failure here may ever surface as an exit code.
@@ -61,17 +65,42 @@ elif [ "$INSTALLED" != "$PINNED" ]; then
 fi
 
 # ── A newer release among the tags already fetched ───────────────────────────
-# Local refs only, like INSTRUCTIONS.md § Upstream drift: a release nobody has
-# fetched stays invisible here, and check-updates.sh is the deliberate version.
+# Read from local refs, like INSTRUCTIONS.md § Upstream drift; the daily fetch
+# below is what keeps them current. check-updates.sh is the deliberate version.
 # `git -C` walks up to a parent repository, so the toplevel must be the framework.
 
 FW_TOP=$(git -C "$FRAMEWORK_DIR" rev-parse --show-toplevel 2>/dev/null || true)
 FW_PHYS=$(cd -P "$FRAMEWORK_DIR" 2>/dev/null && pwd -P)
-if [ -n "$FW_TOP" ] && [ "$(cd -P "$FW_TOP" 2>/dev/null && pwd -P)" = "$FW_PHYS" ]; then
+FW_IS_REPO=0
+[ -n "$FW_TOP" ] && [ "$(cd -P "$FW_TOP" 2>/dev/null && pwd -P)" = "$FW_PHYS" ] && FW_IS_REPO=1
+if [ "$FW_IS_REPO" -eq 1 ]; then
     NEWEST=$(git -C "$FRAMEWORK_DIR" tag -l 'v*' 2>/dev/null | sort -V | tail -1)
     if is_release_tag "$NEWEST" && [ "$NEWEST" != "v$PINNED" ] &&
        [ "$(printf '%s\n%s\n' "v$PINNED" "$NEWEST" | sort -V | tail -1)" = "$NEWEST" ]; then
         add "ℹ Framework $NEWEST is available, this project pins $PINNED — run \`bash .claude/framework/scripts/check-updates.sh\` to see what changed."
+    fi
+fi
+
+# ── Daily tag fetch, hook mode only ──────────────────────────────────────────
+# The stamp lives in the submodule's git directory, outside any working tree, and
+# is touched before the fetch, so a failing remote is retried tomorrow rather than
+# after every reply. Detached with every stream closed: the hook returns at once.
+# Nothing may prompt — no terminal, ssh in batch mode unless the developer set
+# their own ssh command — and a stalled https transfer gives up.
+
+if [ "$HOOK" -eq 1 ] && [ "$FW_IS_REPO" -eq 1 ] && [ -z "${CLAUDE_AUDIT_NO_FETCH:-}" ]; then
+    FW_GITDIR=$(git -C "$FRAMEWORK_DIR" rev-parse --absolute-git-dir 2>/dev/null || true)
+    STAMP="$FW_GITDIR/reminders-last-fetch"
+    if [ -n "$FW_GITDIR" ] && [ -z "$(find "$STAMP" -mtime -1 2>/dev/null)" ] &&
+       touch "$STAMP" 2>/dev/null; then
+        (
+            export GIT_TERMINAL_PROMPT=0 GIT_HTTP_LOW_SPEED_LIMIT=1000 GIT_HTTP_LOW_SPEED_TIME=20
+            if [ -z "${GIT_SSH_COMMAND:-}" ] &&
+               [ -z "$(git -C "$FRAMEWORK_DIR" config core.sshCommand 2>/dev/null)" ]; then
+                export GIT_SSH_COMMAND="ssh -o BatchMode=yes -o ConnectTimeout=10"
+            fi
+            git -C "$FRAMEWORK_DIR" fetch --quiet --tags --no-recurse-submodules origin
+        ) </dev/null >/dev/null 2>&1 &
     fi
 fi
 
