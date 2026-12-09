@@ -81,10 +81,35 @@ Ranked, because a review that reports everything reports nothing:
 1. **Correctness under inputs the author did not consider** — empty, absent, duplicated, hostile.
 2. **The failure mode** — principle 8. What happens when the thing it calls does not answer.
 3. **The boundary** — principle 15. New input from outside, validated or trusted.
-4. **The test that is not there** — principle 26 on a bug fix, principle 10 on new behaviour.
-5. **What the change invalidated and did not update** — principle 22. The spec, the README, the
+4. **The rollback** — principle 24. A migration the previous release cannot run on, shipped with
+   the code that needs it. Checked as below, on every diff that touches a migration.
+5. **The test that is not there** — principle 26 on a bug fix, principle 10 on new behaviour.
+6. **What the change invalidated and did not update** — principle 22. The spec, the README, the
    instruction file naming the old shape.
-6. **Cost of data access** — principle 21. A new query inside a loop, an unbounded read.
+7. **Cost of data access** — principle 21. A new query inside a loop, an unbounded read.
+
+## A migration in the diff
+
+For every migration file the diff adds, read its up step and ask one question: **would the code on
+the base commit still run against the schema this leaves behind?** That code is what a rollback
+redeploys, and a rollback does not run the down step.
+
+It would not when the migration renames or drops a table or a column, changes a column's type, or
+adds a `NOT NULL` column without a default — and the base commit still reads, writes or maps the old
+shape. Confirm the second half with the old name, not by assumption:
+
+```bash
+git grep -n '<old_table_or_column>' <base> -- . ':!*migrations*'
+```
+
+A hit is a finding against principle 24, CONFIRMED, with the migration's `file:line` as where and
+the base commit's hit as the failure scenario: after a code-only rollback, that line queries a name
+that no longer exists. Name the three-release split the principle gives as the suggestion. A down
+migration, or a rollback procedure written in the commit or a document, does not clear it — say so
+in the finding, because it is the first thing the author will answer with.
+
+No hit is not a finding, and neither is a migration that only adds — nullable columns, tables,
+indexes — or one that leaves a view or alias under the old name the base commit can still use.
 
 ## What you return
 

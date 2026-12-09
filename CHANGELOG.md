@@ -8,6 +8,23 @@ Because consumer projects load this framework into every Claude Code session, a 
 about *their* sessions: **major** means they must change something in their own project,
 **minor** adds criteria or commands, **patch** corrects and clarifies.
 
+## [1.40.0] — 2026-12-09
+
+A migration that renamed a table, shipped with the code that used the new name, left a rollback
+that needed the down migration run first. No write-time rule forbade it, and 10.6 accepted it
+because the procedure was documented.
+
+### Added
+
+- **Principle 24 — when a step changes the schema.** The release before it must still run on the
+  schema after it: a rename, a drop, a type change or a `NOT NULL` column without a default ships as
+  expand, switch, contract, so each release rolls back with the code alone. A documented rollback
+  procedure records the problem; it does not repair it. Principle 24 now maps to 10.4 and 10.6, and
+  10.6 leaves the audit-only table.
+- **`pr-critic` checks every migration in the diff** against the base commit: an up step that
+  removes or reshapes what the base commit still references is a CONFIRMED finding against
+  principle 24, whether or not a down migration or a written procedure exists.
+
 ## [1.39.1] — 2026-12-02
 
 ### Fixed

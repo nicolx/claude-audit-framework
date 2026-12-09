@@ -824,6 +824,17 @@ it first. The tidying comes before the step it makes easy, not before everything
 and 12: old and new coexist, verified against each other, and the legacy goes last. There is no step
 that is the cutover.
 
+**When a step changes the schema**, the release before it must still run on the schema after it.
+Rollback redeploys the previous code and leaves the database where the migration put it, so a
+rename, a drop, a type change or a new `NOT NULL` column without a default, shipped in the same
+release as the code that needs it, turns every rollback into two operations in the right order —
+the down migration first, then the code — performed by whoever is on call and has read the commit.
+A documented procedure does not repair this; it records it. Cut it into three releases instead:
+**expand** — the new table or column alongside the old one, or a view under the old name, with
+nothing removed; **switch** — code that writes both shapes and reads the new one; **contract** — the
+old shape removed, scheduled under principle 27 with the condition that allows it. Each release
+can then be rolled back with the code alone.
+
 **When the request itself is the destination.** *"Rewrite the importer"*, *"migrate everything to the
 new client"*, *"do it all in one go"* — these name where to end up, not what to do first. Answer with
 the route: the steps, which one is first, and what its test will be. Agreement on a destination is
@@ -846,6 +857,7 @@ declaration is the **Backlog drain** block, and `/drain-backlog` is the only rou
   what is released once it lands
 - A first step that lands within a day and settles the question the rest of the plan rests on
 - Each step merged on its own and revertible on its own, leaving the system working in between
+- A schema change whose release can be rolled back by redeploying the previous code alone
 - A replacement that passed through a period where both implementations were live
 
 **Signals of drift:**
@@ -856,6 +868,9 @@ declaration is the **Backlog drain** block, and `/drain-backlog` is the only rou
   step after it
 - A sequence that was stated and then collapsed into one pass because it looked small from inside
 - Scope added to a step because it was adjacent to what was already open
+- A migration that renames or drops what the previous release still reads, in the same release as
+  the code that stopped reading it
+- A rollback note in a commit message: *"run the down migration before rolling back"*
 
 ---
 
@@ -1073,7 +1088,7 @@ can only be found in an audit, never written correctly the first time.
 | 21 | Know the cost of your data access | 7.9, 9.8 |
 | 22 | Documentation is part of the change that invalidated it | 7.10 |
 | 23 | A spec is delivered when its status says so | 0.3, 0.4, 0.5 |
-| 24 | Cut the work into steps that ship | 0.8, 2.11, 10.9 |
+| 24 | Cut the work into steps that ship | 0.8, 2.11, 10.4, 10.6, 10.9 |
 | 25 | A change is delivered, not finished | 10.14, 10.15 |
 | 26 | Every bug fix leaves a test behind | 4.7 |
 | 27 | Cleanup runs on a trigger, not on a reminder | 4.5, 7.8, 9.11, 10.4, 10.16 |
@@ -1092,5 +1107,5 @@ writing a feature — stating which, and why, keeps the table above honest inste
 | 9.3 health endpoint, 9.7 data lifecycle | Built once as operational surface, then maintained |
 | 9.9 operational access, 9.10 disaster recovery | Access paths, credentials and backups are established by whoever operates the system; no change to a feature can open one or restore one |
 | 10.17 delivery outcomes | An outcome of the whole delivery practice — principles 24 and 25 among others — measured rather than written in any one change |
-| 10.1–10.3, 10.5–10.8, 10.10, 10.12, 10.13 | Pipeline, environment, and repository setup — outside any single change |
+| 10.1–10.3, 10.5, 10.7, 10.8, 10.10, 10.12, 10.13 | Pipeline, environment, and repository setup — outside any single change |
 | 5.1, 5.2, 5.4, 5.6, 5.7 | Principles 3, 4, 6 and 8 applied to JS. Stack-specific rules belong in the project's own `.claude/CODING_STANDARDS.md`, not in a language-agnostic document |
